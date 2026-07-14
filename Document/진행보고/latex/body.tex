@@ -1,0 +1,1668 @@
+%% ============================================================
+%% body.tex — 팀 구성 + 1~6일차 진행 (사진 전수 + 부록 발췌)
+%% ============================================================
+
+\section{팀 구성 및 주요 업무}
+교수진과 제품개발학기 참여 학생의 역할 분담은 다음과 같다. 서비스 애플리케이션,
+시뮬레이션, 펌웨어, UI/UX, 실물 교구 디자인을 나누어 진행한다.
+
+\subsection*{교수진}
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\linewidth}{@{}>{\sffamily\bfseries}l L{0.72\linewidth}@{}}
+\toprule
+\sffamily 강영민 & 서비스 애플리케이션 개발 \\
+\sffamily 서미라 & 제품 디자인 지도 (실물 교구 및 온라인 서비스) \\
+\sffamily 신\,\,원 & 제품개발학기 총괄 진행 및 제품 수준의 서비스 관리 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection*{학생}
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\linewidth}{@{}>{\sffamily\bfseries}l L{0.72\linewidth}@{}}
+\toprule
+\sffamily 김지훈 & 시뮬레이션 모듈 고도화 및 디지털 트윈 시스템 구현 \\
+\sffamily 이민혁 & 시뮬레이션 모듈 고도화 및 디지털 트윈 시스템 구현 \\
+\sffamily 이주현 & 펌웨어 개발 및 블록코딩 서비스 연계 \\
+\sffamily 이성빈 & 제품 서비스 UI/UX 고도화 \\
+\sffamily 이재훈 & 실물 교구 디자인 기획 및 시작품 제작 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% ============================================================
+\section{1일차 — 컴퓨터실 개발 착수}
+\textit{2026.06.23 (월) · 10:00\,--\,17:00 KST}
+
+\begin{summarybox}
+컴퓨터실에서 개발에 착수했다. 로버 하드웨어(섀시$\cdot$모터 컨트롤러 보드)를
+조립하고, 발사대$\cdot$로켓$\cdot$LED 모형을 제작했으며, 블록 코딩과 펌웨어 작업을
+병행했다. 동시에 저장소 전체를 코드 수준에서 분석한 종합 보고서를 작성했다.
+\end{summarybox}
+
+\subsection{주요 업무 — 코드 분석 종합 보고서 작성}
+ARES 저장소~\cite{ares-repo} 전체를 코드 수준에서 분석한 \textbf{「ARES 프로젝트
+코드 분석 종합 보고서」(전 14장)}를 작성했다. 웹$\cdot$펌웨어$\cdot$AI 세 런타임
+도메인이 \emph{개행 구분 텍스트 명령}이라는 단일 계약으로 느슨하게 결합되는
+구조를 중심으로, 하드웨어부터 향후 연구 방향까지 망라했다. 핵심 내용은 본문
+「산출물」에 요약하고, 전문은 \ref{app:code}에 수록한다.
+
+\smallskip
+\noindent{\raggedright\chip{개요·구성요소} \chip{하드웨어·핀 배치} \chip{피코 펌웨어} %
+\chip{웹 서비스 계층} \chip{Web Bluetooth} \chip{블록 코딩} \chip{WebGL 3D 시뮬레이션}\par}
+
+\begin{itemize}
+  \item \textbf{대상 시스템} — 초등학생용 블록 코딩 화성 탐사 로버 ‘알비’:
+  Blockly 웹앱~\cite{blockly} + 라즈베리파이 피코(MicroPython) 펌웨어 + AI 보조 모듈.
+  \item \textbf{핵심 발견} — 웹과 펌웨어는 코드를 공유하지 않고 \emph{텍스트 명령
+  프로토콜}만으로 통신해 독립 개발$\cdot$교체가 쉬운 반면, 프로토콜 변경 시 양측
+  동시 반영 의존이 생긴다.
+  \item \textbf{범위} — 블록 1개가 ‘블록 → 명령 문자열 → BLE → 펌웨어 핸들러 →
+  하드웨어’로 도달하는 전 경로를 코드로 추적.
+\end{itemize}
+
+%% ---- 부록 발췌 1: 데이터 흐름 ----
+\begin{diagram}{데이터 흐름 — 블록에서 하드웨어까지 (\ref{app:code} 발췌)}{fig:dataflow}
+  \node[dom] (web) {웹 UI\\\footnotesize Blockly};
+  \node[box, right=12mm of web] (ble) {Web Bluetooth\\\footnotesize 20B 청크};
+  \node[dom, right=12mm of ble] (pico) {피코 펌웨어\\\footnotesize CommandProcessor};
+  \node[hw, right=12mm of pico] (hw) {하드웨어\\\footnotesize 모듈};
+  \draw[flow] (web) -- node[lbl, above]{명령 문자열} (ble);
+  \draw[flow] (ble) -- node[lbl, above]{UART 9600} (pico);
+  \draw[flow] (pico) -- (hw);
+  \draw[back] (pico.south) to[bend left=28] node[lbl, below]{응답(DIST:/MAG: 등)} (ble.south);
+\end{diagram}
+
+\begin{infobox}[title=부록 A 발췌 --- 세 런타임 도메인]
+\small
+\textbf{웹 UI}(\code{Web/}) Blockly 블록 코딩 + Web Bluetooth 통신~\cite{webbluetooth}\,/\;
+\textbf{피코 펌웨어}(\code{Pico/}) MicroPython, UART/BLE 수신 → \code{CommandProcessor}
+디스패치~\cite{rp2040}\,/\; \textbf{AI 보조}(\code{AI/}) EXAONE 기반 로컬 LLM
+질의응답~\cite{exaone35}. 세 도메인은 코드를 공유하지 않고 텍스트 명령만으로 결합되며,
+\code{API\_DOCUMENTATION.md}가 사실상의 계약 문서다.
+\end{infobox}
+
+%% ---- 사진: 1일차 5장 ----
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.32\linewidth}\centering
+    \includegraphics[width=\linewidth, height=4.2cm, keepaspectratio]{../img/1일차_IMG_2948.jpg}
+    \caption{개발 착수 (10:32)}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.32\linewidth}\centering
+    \includegraphics[width=\linewidth, height=4.2cm, keepaspectratio]{../img/1일차_IMG_2949.jpg}
+    \caption{4륜 섀시$\cdot$컨트롤러 보드 (11:09)}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.32\linewidth}\centering
+    \includegraphics[width=\linewidth, height=4.2cm, keepaspectratio]{../img/1일차_IMG_2951.jpg}
+    \caption{페어 작업 (13:30)}
+  \end{subfigure}
+
+  \medskip
+  \begin{subfigure}{0.32\linewidth}\centering
+    \includegraphics[width=\linewidth, height=4.2cm, keepaspectratio]{../img/1일차_IMG_2952.jpg}
+    \caption{컴퓨터실 전경 (13:58)}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.32\linewidth}\centering
+    \includegraphics[width=\linewidth, height=4.2cm, keepaspectratio]{../img/1일차_IMG_2955.jpg}
+    \caption{발사대 모형 프로토타입 (15:40)}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.32\linewidth}\centering\footnotesize
+    \vfill\raggedright 4륜 로버 섀시(VCC$\cdot$GND$\cdot$SIG 단자)와 모터 컨트롤러
+    보드를 조립하고, 레이저 커팅 목재 발사대에 3D 프린팅 로켓$\cdot$LED 링$\cdot$컨트롤러를
+    연결한 하드웨어 프로토타입을 제작했다.\vfill
+  \end{subfigure}
+  \caption{1일차 — 하드웨어 조립$\cdot$페어 개발과 발사대 모형 제작}
+\end{figure}
+
+% ============================================================
+\section{2일차 — 교구 제작 협력 업체(코리아사이언스) 방문 \& 웹 서비스 시연}
+\textit{2026.06.24 (화) · 10:00\,--\,17:00 KST}
+
+\begin{summarybox}
+교구 제작 협력 업체인 코리아사이언스의 생산 공장을 방문해 키트 부품 생산 공정을
+견학하고 재고$\cdot$물류를 협의했다. 이어 회의실에서 ARES 웹 서비스를 시연하고
+부품$\cdot$앱의 실제 사용 흐름을 함께 검토했다.
+\end{summarybox}
+
+\subsection{주요 업무 — 생산 공정 점검 및 웹 서비스 시연}
+키트 양산을 담당하는 교구 제작 협력 업체 코리아사이언스의 생산 공장을 방문해 부품 생산
+공정을 현장에서 점검하고, 완성된 ARES 블록 코딩 웹 서비스를 관계자에게
+시연$\cdot$리뷰했다.
+
+\begin{itemize}
+  \item \textbf{생산 공정 견학} — GPL.TECH 레이저 커팅기로 가공되는 목재 키트 부품의
+  절단$\cdot$정밀도$\cdot$후처리 공정을 확인.
+  \item \textbf{부품$\cdot$재고 점검} — 창고의 키트 부품 재고$\cdot$포장 상태를 보고
+  양산$\cdot$물류 일정을 협의.
+  \item \textbf{웹 서비스 시연} — 협력업체 관계자에게 ARES 웹 서비스(“블록 코딩으로
+  화성을 탐사하다”)를 시연하고 피드백을 수렴, 레이저 커팅 부품과 태블릿 앱의 사용
+  흐름을 함께 점검.
+\end{itemize}
+
+%% ---- 사진: 2일차 견학 4장 ----
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.24\linewidth}\centering
+    \includegraphics[width=\linewidth, height=3.6cm, keepaspectratio]{../img/2일차_IMG_2961.jpg}
+    \caption{부품 설명 (10:44)}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.24\linewidth}\centering
+    \includegraphics[width=\linewidth, height=3.6cm, keepaspectratio]{../img/2일차_IMG_2962.jpg}
+    \caption{커팅기 공정 견학}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.24\linewidth}\centering
+    \includegraphics[width=\linewidth, height=3.6cm, keepaspectratio]{../img/2일차_IMG_2963.jpg}
+    \caption{커팅 부품 확인}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.24\linewidth}\centering
+    \includegraphics[width=\linewidth, height=3.6cm, keepaspectratio]{../img/2일차_IMG_2964.jpg}
+    \caption{커팅기 작동 참관}
+  \end{subfigure}
+  \caption{2일차 — 교구 제작 협력 업체 코리아사이언스 생산 공장 생산 공정 견학}
+\end{figure}
+
+%% ---- 사진: 2일차 물류·시연 4장 ----
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.24\linewidth}\centering
+    \includegraphics[width=\linewidth, height=3.6cm, keepaspectratio]{../img/2일차_IMG_2965.jpg}
+    \caption{창고 재고$\cdot$물류 (10:47)}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.24\linewidth}\centering
+    \includegraphics[width=\linewidth, height=3.6cm, keepaspectratio]{../img/2일차_IMG_2966.jpg}
+    \caption{웹 랜딩 시연 (11:10)}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.24\linewidth}\centering
+    \includegraphics[width=\linewidth, height=3.6cm, keepaspectratio]{../img/2일차_IMG_2967.jpg}
+    \caption{웹 서비스 발표}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.24\linewidth}\centering
+    \includegraphics[width=\linewidth, height=3.6cm, keepaspectratio]{../img/2일차_IMG_2968.jpg}
+    \caption{부품$\cdot$앱 통합 검토 (11:20)}
+  \end{subfigure}
+  \caption{2일차 — 창고 물류 협의와 회의실 웹 서비스 시연$\cdot$리뷰}
+\end{figure}
+
+% ============================================================
+\section{3일차 — 개발 지속 · 디자인 프로토타입 제작}
+\textit{2026.06.25 (수) · 10:00\,--\,17:00 KST}
+
+\begin{summarybox}
+컴퓨터실로 복귀해 개발을 이어갔다. 통합$\cdot$검증 작업과 함께 1차 Refactoring
+계획을 수립하고, 자체 설계 디자인을 3D 프린터로 출력해 프로토타입을 점검하며
+추가 디자인 계획을 세웠다.
+\end{summarybox}
+
+\subsection{주요 업무 — 1차 Refactoring 계획 수립}
+지나치게 큰 함수$\cdot$파일로 분석이 어려운 소스를 기능 단위로 분할하기 위한
+\textbf{「1차 Refactoring 계획」}을 수립했다. \emph{동작 보존(behavior-preserving)}을
+원칙으로, 비대 지점을 네 가지 문제 유형으로 분류하고 6단계 로드맵을
+도출했다~\cite{fowler2018refactoring, martin2008cleancode}. 전문은 \ref{app:refactor1}.
+
+%% ---- 부록 발췌 2: 진단표 ----
+\begin{table}[H]\centering\small
+\caption{비대 지점 진단 (상위 4건, \ref{app:refactor1} 발췌)}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{@{}>{\ttfamily\footnotesize}l c L{0.5\linewidth}@{}}
+\toprule
+\sffamily 파일 & \sffamily 줄수 & \sffamily 핵심 문제 \\
+\midrule
+Web/simulation.js     & 2333 & 거대 클로저 2개에 10개 서브시스템이 엉킴 \\
+Web/main.js           & 1051 & 한 함수가 미션/저장/예제/AI/대시보드를 전부 처리 \\
+Web/dashboard.html    & 828  & HTML 안에 CSS 362 + JS 385 인라인 \\
+Pico/process\_data.py & 653  & 거대 if/elif 디스패처 + 30개 핸들러 한 클래스 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\noindent 위 비대 지점은 네 유형으로 분류된다 ---
+\chip{A · 거대 클로저} \chip{B · 거대 디스패처} \chip{C · 데이터 덩어리} \chip{D · 인라인 자산}.
+각 유형의 대응 패턴과 6단계 로드맵은 \ref{app:refactor1}을 참조한다.
+
+\subsection{주요 업무 — 디자인 프로토타입 출력 \& 추가 디자인 계획}
+자체 설계한 디자인을 \textbf{3D 프린터로 출력}해 실물 프로토타입의 형상$\cdot$조립성을
+검증하고, \textbf{Autodesk 3ds Max로 후속 디자인을 모델링}하며 추가 디자인 계획을
+수립했다. 부저 스피커 베이스(‘코리아사이언스’ 각인)$\cdot$로켓 노즈콘$\cdot$LED 마운트
+등 자체 제작 부품을 출력해 컨트롤러$\cdot$모터와 함께 배치하고 조립성을 점검했다.
+
+%% ---- 사진: 3일차 4장 ----
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.24\linewidth}\centering
+    \includegraphics[width=\linewidth, height=3.6cm, keepaspectratio]{../img/3일차_IMG_2998.jpg}
+    \caption{개발 지속 (11:19)}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.24\linewidth}\centering
+    \includegraphics[width=\linewidth, height=3.6cm, keepaspectratio]{../img/3일차_IMG_2999.jpg}
+    \caption{3D 프린팅 프로토타입}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.24\linewidth}\centering
+    \includegraphics[width=\linewidth, height=3.6cm, keepaspectratio]{../img/3일차_IMG_3001.jpg}
+    \caption{3ds Max 모델링}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.24\linewidth}\centering
+    \includegraphics[width=\linewidth, height=3.6cm, keepaspectratio]{../img/3일차_IMG_3002.jpg}
+    \caption{출력물$\cdot$모델 대조 (15:24)}
+  \end{subfigure}
+  \caption{3일차 — 디자인 프로토타입 출력과 3ds Max 후속 모델링$\cdot$검토}
+\end{figure}
+
+% ============================================================
+\section{4일차 — 1차시 운영 점검 · 통합 개발}
+\textit{2026.06.26 (목) · 10:00\,--\,17:00 KST}
+
+\begin{summarybox}
+수업 적용을 앞두고 1차시 운영을 점검했다. 제품 동작과 교구 학습 진도를
+확인하고, 웹 인터페이스와 WebGL 3D 시뮬레이션을 점검해 「2차 Refactoring 계획」을
+수립했다. 또한 조립형 모델 시작품을 제작하고, 시뮬레이션$\cdot$피코 펌웨어$\cdot$웹
+인터페이스 세 트랙의 개발을 진행했다.
+\end{summarybox}
+
+\subsection{주요 업무 — 1차시 운영 점검 (제품 동작 · 교구 학습)}
+ARES 키트의 실제 수업 적용을 앞두고 1차시 운영을 점검했다. 조립된 4륜 로버와
+3D 프린팅 컨트롤러 케이스(전원 LED 점등)를 연결하고 방향 표시 디스크 교구와
+함께 제품 동작을 확인했으며, 모니터에 학습 콘텐츠(‘화성 탐사선 코딩 여정’)를
+띄워 차시별 교구 학습 진도를 점검했다.
+
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.46\linewidth}\centering
+    \includegraphics[width=\linewidth, height=5.0cm, keepaspectratio]{../img/4일차_1차시_제품동작확인.jpg}
+    \caption{제품 동작 확인 — 로버$\cdot$컨트롤러$\cdot$방향 디스크 교구 (11:33)}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.46\linewidth}\centering
+    \includegraphics[width=\linewidth, height=5.0cm, keepaspectratio]{../img/4일차_교구학습진도.jpg}
+    \caption{교구 학습 진도 점검 — 학습 콘텐츠$\cdot$발사대 모형 (11:42)}
+  \end{subfigure}
+  \caption{4일차 — 1차시 운영 점검(제품 동작$\cdot$교구 학습)}
+\end{figure}
+
+\subsection{주요 업무 — 웹 인터페이스·3D 시뮬레이션 점검 \& 2차 Refactoring 계획}
+ARES 웹 서비스의 인터페이스와 WebGL 3D 시뮬레이션~\cite{threejs, webgl}을 팀이
+함께 점검하고, 그 결과를 바탕으로 시뮬레이터$\cdot$피코+블록코딩$\cdot$웹 인터페이스
+세 트랙의 \textbf{「2차 Refactoring 계획」}을 수립했다. 전문은 \ref{app:refactor2}.
+
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.32\linewidth}\centering
+    \includegraphics[width=\linewidth, height=4.0cm, keepaspectratio]{../img/4일차_웹인터페이스점검.jpg}
+    \caption{웹 인터페이스 점검 (11:42)}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.32\linewidth}\centering
+    \includegraphics[width=\linewidth, height=4.0cm, keepaspectratio]{../img/4일차_시뮬레이션점검.jpg}
+    \caption{WebGL 3D 시뮬레이션 (13:38)}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.32\linewidth}\centering
+    \includegraphics[width=\linewidth, height=4.0cm, keepaspectratio]{../img/4일차_인터페이스개선계획수립.jpg}
+    \caption{개선 계획(2차 Refactoring) 수립 (13:35)}
+  \end{subfigure}
+  \caption{4일차 — 웹 인터페이스$\cdot$3D 시뮬레이션 점검과 2차 Refactoring 계획 수립}
+\end{figure}
+
+\subsection{주요 업무 — 조립형 모델 시작품 제작}
+최종 제품의 \textbf{배선 조립}과 \textbf{외형 조립}이 쉬워지도록, 본체$\cdot$외형 패널$\cdot$상단
+발사대 모듈로 분해$\cdot$결합되는 \textbf{조립형 모델 시작품}을 3D 프린팅으로
+제작했다. 내부 구동부와 배선을 먼저 배치한 뒤 측면 외형 패널과 상단 모듈을
+끼워 맞추는 \emph{모듈형 결합 구조}로, 양산 시 조립$\cdot$점검$\cdot$유지보수가 용이한지를
+실물로 검증했다. 디자인 부품 시제품은 Bambu Lab 3D 프린터로 출력했다.
+
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.19\linewidth}\centering
+    \includegraphics[width=\linewidth, height=3.8cm, keepaspectratio]{../img/4일차_조립형모델_내부배선.jpg}
+    \caption{\textcircled{1} 내부 배선}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.19\linewidth}\centering
+    \includegraphics[width=\linewidth, height=3.8cm, keepaspectratio]{../img/4일차_조립형모델_외형패널.jpg}
+    \caption{\textcircled{2} 외형 패널}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.19\linewidth}\centering
+    \includegraphics[width=\linewidth, height=3.8cm, keepaspectratio]{../img/4일차_조립형모델_상단모듈.jpg}
+    \caption{\textcircled{3} 상단 모듈}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.19\linewidth}\centering
+    \includegraphics[width=\linewidth, height=3.8cm, keepaspectratio]{../img/4일차_조립형모델_완성.jpg}
+    \caption{\textcircled{4} 완성}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.19\linewidth}\centering
+    \includegraphics[width=\linewidth, height=3.8cm, keepaspectratio]{../img/4일차_시제품제작.jpg}
+    \caption{시제품 출력}
+  \end{subfigure}
+  \caption{조립형 모델 시작품 — 분해 $\to$ 배선 $\to$ 외형 결합 $\to$ 완성(제작 영상 캡처)과 Bambu Lab 시제품 출력}
+\end{figure}
+
+\subsection{주요 업무 — 시뮬레이션 모듈 분할 리팩터링 (유형 A 실행)}
+「2차 Refactoring 계획」의 첫 실행으로, 가장 비대했던 \code{simulation.js}(2,407줄)의
+거대 클로저 \code{buildSim()}를 \emph{동작 보존} 원칙 아래 \textbf{공유 컨텍스트(ctx) +
+서브시스템 모듈} 구조로 분해했다. 그 결과 \code{simulation.js}는 \textbf{372줄의 얇은
+오케스트레이터}로 줄고, 기능은 \code{Web/Sim\_Parts/}~13개 모듈로 분리됐다.
+
+%% ---- 부록 발췌 3: 시뮬 분할 ----
+\begin{infobox}[title=부록 B 발췌 --- 유형 A 분할(시뮬레이터)]
+\small
+\code{buildSim()}에 묶여 있던 약 50개 상태를 \code{sim/context.js}(씬$\cdot$카메라$\cdot$렌더러$\cdot$ctx)로 끌어올리고, 기능을 \code{assets$\cdot$leds$\cdot$movement$\cdot$gun$\cdot$rocket$\cdot$traffic$\cdot$waves$\cdot$oled$\cdot$render$\cdot$audio$\cdot$dispatch$\cdot$topics} 모듈로 분리.
+외부 인터페이스는 그대로라 \code{main.js}는 주석 1줄 외 변경 없음(2,407\,$\to$\,372줄).
+음파 생성 보정$\cdot$중복 코드 정리 등 버그 수정 2건 병행.
+\end{infobox}
+
+\subsection{주요 업무 — 피코 펌웨어 설정 개편 \& 속도 기능}
+펌웨어의 설정 체계를 \textbf{교사$\cdot$어린이가 메모장으로 직접 고치는 텍스트
+설정}으로 바꾸고, 이동 블록에 \textbf{속도 조절}을 추가했다. 기존 \code{system.json}(JSON)을
+주석$\cdot$섹션이 달린 \code{ModelFactorySetting.txt}로 대체해, 코드를 몰라도
+속도$\cdot$핀$\cdot$모듈$\cdot$탭 이름을 직접 설정할 수 있게 했다.
+
+%% ---- 부록 발췌 4: 명령 프로토콜 ----
+\begin{table}[H]\centering\small
+\caption{명령 프로토콜 발췌 — 속도 기능 추가 형식 (\ref{app:code} 연계)}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{@{}>{\ttfamily\footnotesize}l L{0.56\linewidth}@{}}
+\toprule
+\sffamily 명령 형식 & \sffamily 의미 \\
+\midrule
+SERVO\_FORWARD,속도        & 서보 휠 연속 이동(속도 0--100\%) \\
+SERVO\_t방향,초,속도        & 시간 제한 서보 이동 \\
+DC\_방향,속도 / DC\_t방향,초,속도 & DC 모터 연속/시간 제한 이동 \\
+GET\_NAMES                 & 블록코딩 탭 한글 이름 조회 \\
+SYS\_VALUES,...,model      & 설정값$\cdot$보정치$\cdot$테마 모델 응답 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{설정 파일 텍스트화} — \code{system\_config.py}에 텍스트 파서를 추가해
+  \code{키=값} 형식을 읽고, 첫 부팅 시 설명이 담긴 기본 템플릿을 자동 생성.
+  저장 시 \emph{기존 주석$\cdot$가이드라인을 그대로 보존}하고 값만 갱신.
+  \item \textbf{속도 기능} — 서보$\cdot$DC 모터 이동 명령이 속도 인자를 받도록 형식 확장.
+  \code{max\_speed} 기준 스케일링$\cdot$0\,--\,100\% 제한.
+  \item \textbf{커스터마이징 확장} — 블록코딩 카테고리 탭 한글 이름(\code{GET\_NAMES}),
+  테마 모델(로버/발사대), 모듈 활성화 토글, GP 핀 번호, 서보 좌우 보정치를 모두
+  설정 파일에서 제어.
+\end{itemize}
+
+\begin{notebox}[주의 --- firmware $\leftrightarrow$ web 결합]
+명령 프로토콜이 바뀌므로(예: \code{SERVO\_방향,속도}, \code{GET\_NAMES}) 펌웨어와
+웹을 \textbf{반드시 짝으로} 반영해야 한다. 또한 기존 기기의 \code{system.json}
+설정값은 새 \code{ModelFactorySetting.txt}로 자동 이전되지 않으므로(기본
+템플릿으로 초기화) 실기기 부팅 확인이 필요하다.
+\end{notebox}
+
+\subsection{주요 업무 — 웹 인터페이스 개선 (모바일 하단 내비 \& 버튼 동선)}
+태블릿$\cdot$휴대폰으로 수업하는 환경에 맞춰 \textbf{화면 하단 고정 내비게이션 바}를
+새로 만들고, 상단 버튼(개요$\cdot$블록코딩$\cdot$점검)의 \textbf{이동 동선 버그}를
+바로잡았다. 또한 UI 보조 로직을 \code{ui.js}로 분리해 \code{main.js}를 정리했다.
+
+\begin{itemize}
+  \item \textbf{모바일 하단 내비게이션} — \emph{개요$\cdot$차시$\cdot$미션$\cdot$AI$\cdot$로그} 5개
+  버튼의 하단 고정 바를 추가. 노치$\cdot$홈바를 피하는 \code{safe-area-inset} 대응과
+  반응형 처리로 태블릿 한 손 조작이 쉬워짐.
+  \item \textbf{상단 버튼 동선 정리} — 어디서든 점검(대시보드)$\cdot$블록코딩$\cdot$개요로
+  정확히 이동하도록 보강.
+  \item \textbf{UI 로직 분리} — \code{updateBlockCodingButtonUI}$\cdot$\code{setupLogToggle}$\cdot$\code{setupContentToggle}를 \code{ui.js}로 추출.
+\end{itemize}
+
+% ============================================================
+\section{5일차 — 작업 브랜치 통합 머지 · 서비스 점검 · 트랙별 개선}
+\textit{2026.06.29 (월) · 원격 개발 KST}
+
+\begin{summarybox}
+팀원별로 나뉘어 진행되던 여러 작업 브랜치를 \textbf{\code{main} 한 곳으로 통합}했다.
+통합 직전 상태를 백업 브랜치로 보존한 뒤 순차 병합했고, 통합 후 ``학습 관제실(개요
+화면)이 안 뜬다''는 신고를 받아 \textbf{전 계층 검증}으로 원인을 규명했다(머지된 코드의
+개요는 정상 동작 --- 원인을 런타임 환경 요인으로 규명). 또한 트랙별 개선을 정리했다 ---
+\textbf{웹 인터페이스}(목차 간략화$\cdot$미션 설명 토글화$\cdot$중복 메뉴 제거),
+\textbf{피코(Pico) 펌웨어}(모터 속도 제한 코드 추가, 미션 맥락 블록 제한 방향),
+\textbf{3D 시뮬레이션}(객체 배치 완료, property 기반 명령 연동 방향). 이어 팀 토론으로
+트랙별 \textbf{다음 개선 방향}(웹 사이드 인터페이스$\cdot$피코 블록 직관성$\cdot$시뮬 메시
+hierarchy)을 구체화했다. 하드웨어로는 측면 패널을 밀어 끼우는 \textbf{슬라이드형 조립
+시작품 제작을 완성}했다.
+\end{summarybox}
+
+\subsection{주요 업무 — 작업 브랜치 통합 머지 (Git 통합)}
+분산 개발되던 브랜치(시뮬레이션$\cdot$펌웨어$\cdot$UI/UX)를 \code{main}으로 모으는 통합
+머지를 수행했다. 되돌릴 수 있는 \textbf{안전장치(백업 브랜치)}를 먼저 마련하고, 브랜치별
+선후 관계를 확인한 뒤 충돌 없이 순차 병합했다.
+
+\smallskip
+\noindent\chip{원격 브랜치 6개 점검} \chip{main\_20260629 백업} \chip{Jihun 머지} %
+\chip{test/merge-검증 머지} \chip{충돌 0건}
+
+\begin{itemize}
+  \item \textbf{브랜치 현황 점검} — 원격(\code{dknife/ARES2})의 6개 브랜치(\code{main}$\cdot$%
+  \code{Jihun}$\cdot$\code{LEE\_SEONGBEEN}$\cdot$\code{Piiiiiiiico}$\cdot$\code{Simulation\_Minhyuck}$\cdot$%
+  \code{test/merge-검증})의 최신 커밋과 \code{main} 대비 선행/후행 커밋 수를 확인하고,
+  로컬 \code{main}을 원격과 동기화.
+  \item \textbf{백업 브랜치 생성} — 통합 직전의 \code{main}을 그대로 보존하는
+  \code{main\_20260629} 백업 브랜치를 만들어 원격에 push(문제 발생 시 즉시 되돌릴 안전장치).
+  \item \textbf{Jihun 브랜치 머지} — \textbf{3D 오브젝트 조작}과 시뮬레이션 모듈 분리(\code{Web/Sim\_Parts/}$\cdot$%
+  \code{Web/Simulation/}) 작업을 \code{main}에 병합(충돌 없음).
+  \item \textbf{누락 발견$\cdot$보완} — Jihun이 \emph{force-push}로 재정리되며 통합 브랜치
+  \code{test/merge-검증}(이성빈$\cdot$피코$\cdot$민혁 작업의 통합본)이 빠진 것을 확인하고,
+  \code{test/merge-검증}을 다시 \code{main}에 병합해 \code{ui.js}$\cdot$펌웨어(\code{process\_data}$\cdot$%
+  \code{system\_config})$\cdot$블록코딩 등 누락분을 복구(충돌 없음).
+\end{itemize}
+
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.7\linewidth}\centering
+    \figbox{../img/5일차_머지후_테스트.jpg}
+    \caption{머지 직후 통합 테스트 — 통합한 빌드를 함께 점검$\cdot$테스트하는 모습(스크린에 5일차 작업 보고가 투영).}
+  \end{subfigure}
+  \caption{5일차 — 작업 브랜치 통합 머지 후 통합 빌드 점검}
+\end{figure}
+
+\subsection{주요 업무 — 개요 로딩 이상 진단 (검증 · 디버깅)}
+머지 직후 \textbf{``서비스 시작 $\to$ 학습 관제실 진입 시 개요가 안 뜬다''}는 보고를 받아,
+머지가 코드를 깨뜨렸는지 전 계층에서 검증했다. 커밋$\cdot$배포된 코드의 개요는 정상
+동작함을 확인하고, 원인을 코드 결함이 아닌 \textbf{런타임 환경 요인}으로 규명했다.
+
+\begin{itemize}
+  \item \textbf{코드 정적 점검} — 머지 결과물의 문법 검사(\code{node -{}-check}), 중복
+  선언$\cdot$머지 충돌 마커, 중복 \code{id}를 점검 → 이상 없음.
+  \item \textbf{실제 렌더링 검증} — 로컬 서버 + 헤드리스 브라우저로 \code{main.html}을
+  렌더해 개요(히어로$\cdot$‘차시 한눈에 보기’ 12행 표)가 정상 표시됨을 스크린샷으로 확인.
+  문서 표준 셋업(\code{cd Web; http.server})과 직전 머지 상태에서도 동일하게 정상.
+  \item \textbf{배포본 대조} — 배포된 GitHub Pages의 \code{main.js}$\cdot$\code{overview.html}이
+  최신 머지본이며 정상 응답(HTTP 200)임을 확인.
+  \item \textbf{원인 규명} — 코드 결함이 아니라 \emph{(1) \code{file://} 직접 실행 시
+  ES module$\cdot$\code{fetch()} 차단, (2) 캐시버스팅 없는 \code{main.js}의 브라우저 캐시}
+  가능성으로 좁힘. 재발 방지로 모듈 로드에 버전 쿼리(\code{main.js?v=…}) 적용을 제안.
+\end{itemize}
+
+\subsection{주요 업무 — 웹 인터페이스 개선계획 수립 (목차 · 미션 설명 · 메뉴 정리)}
+학습 관제실(개요)부터 미션 화면까지의 화면 동선을 점검해, 어린이가 더 단순하고
+직관적으로 쓸 수 있도록 \textbf{인터페이스 개선계획}을 수립했다. 핵심은 세 가지 ---
+\textbf{목차 간략화}, \textbf{미션 설명의 제목 노출 + 상세 토글화}, \textbf{중복 메뉴 제거}로,
+화면을 덜 복잡하게 하고 코딩 영역을 더 넓게 확보하는 방향이다.
+
+\begin{itemize}
+  \item \textbf{목차 간략화} — 개요(학습 관제실)의 ‘차시 한눈에 보기’ 표$\cdot$차시 안내를
+  핵심 정보 위주로 압축해, 한눈에 들어오고 차시 선택까지의 동선이 짧아지도록 정리.
+  \item \textbf{미션 설명 개선} — 미션 화면에서 \emph{미션 제목은 항상 노출}하고, 상세
+  설명(스토리$\cdot$학습 목표)은 \emph{펼침/접힘 토글}로 나타났다 사라지게 한다. 처음엔
+  제목만 보여 화면을 단순하게, 필요할 때만 상세를 펼쳐 코딩 영역을 넓게 쓴다.
+  \item \textbf{중복 메뉴 삭제} — 같은 기능을 가리키는 중복 버튼(예: 상단바 ‘블록코딩’과
+  네비게이터 ‘블록 코딩’ 전환 버튼)을 하나로 정리해 메뉴 혼선을 없앤다.
+\end{itemize}
+
+\subsection{주요 업무 — 피코(Pico) 펌웨어 개선 (모터 속도 제한 · 미션 맥락 블록 제한)}
+펌웨어(라즈베리파이 피코) 측 개선으로, 안전하고 다루기 쉬운 주행을 위해 \textbf{모터
+속도 제한 코드를 추가}했다(개선 결과). 나아가 어린이가 미션에 집중하도록 \textbf{미션
+맥락에 따라 노출 블록을 제한}하는 개념을 실현하는 것을 다음 개선 방향으로 설정했다.
+
+\begin{itemize}
+  \item \textbf{[개선 결과] 모터 속도 제한 코드 추가} — DC$\cdot$서보 모터 이동 명령이 받는
+  속도를 \code{max\_speed} 기준으로 스케일링하고 \textbf{0\,--\,100\% 범위로 제한}해, 과속으로
+  인한 이탈$\cdot$안전 문제를 막고 어린이가 다루기 쉬운 일정한 주행을 보장.
+  \item \textbf{[개선 방향] 미션 맥락에 따른 노출 블록 제한} — 각 차시$\cdot$미션의 학습
+  목표에 필요한 블록만 블록코딩 툴박스에 노출하고 나머지는 숨기는 개념을 실현. 어린이가
+  해당 미션에 집중하도록 돕는 \emph{학습 스캐폴딩}으로, 펌웨어의 미션/모델 설정과 웹
+  툴박스를 연계해 단계적으로 적용할 계획.
+\end{itemize}
+
+\subsection{주요 업무 — 시뮬레이션 개선 (객체 배치 완료 · property 기반 명령 연동)}
+3D 시뮬레이션에서 장면에 \textbf{객체(로봇$\cdot$장치$\cdot$소품 등)를 배치하는 작업을 완성}했다(개선
+결과). 다음 단계로, 각 객체에 \textbf{property로 ‘연동 명령’을 지정}해 두고 \textbf{해당
+명령이 들어오면 그 명령에 맞는 동작을 수행}하도록 하는 데이터 주도 방식을 개선
+방향으로 잡았다.
+
+\begin{itemize}
+  \item \textbf{[개선 결과] 시뮬레이션 객체 배치 완성} — 시뮬레이션 장면에 필요한
+  객체(탐사로봇$\cdot$장치$\cdot$소품 등)를 원하는 위치에 배치하는 작업을 완료.
+  \item \textbf{[개선 방향] property 기반 명령 연동} — 각 객체에 \emph{property로 연동
+  명령을 지정}할 수 있게 하여, 그 명령이 수신되면 객체가 그에 맞는 동작(점등$\cdot$회전$\cdot$%
+  이동$\cdot$발사 등)을 수행하도록 한다. 객체마다 코드를 따로 짜지 않고 \textbf{property 설정만으로
+  ‘명령 $\to$ 동작’을 매핑}하는 선언적 구조라, 새 객체$\cdot$미션을 추가하기 쉽고 블록 명령과
+  시뮬레이션 동작의 일관성도 높아진다.
+\end{itemize}
+
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.42\linewidth}\centering
+    \fbox{\includegraphics[width=\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax, height=8.2cm, keepaspectratio]{../img/5일차_시뮬_객체배치.png}}
+    \caption{시뮬레이션 객체 배치 — 모바일 화면}
+  \end{subfigure}
+  \caption{5일차 — 배포 서비스를 모바일(갤럭시 A51/71) 화면으로 구동. 탐사로봇 ‘알비’가 바운딩 박스(기즈모)와 함께 배치되고, 하단의 Move$\cdot$Rotate$\cdot$Scale로 객체를 이동$\cdot$회전$\cdot$크기 조절할 수 있다(객체 배치 완료 결과).}
+\end{figure}
+
+\subsection{주요 업무 — 개선계획 토론 결과 (트랙별 다음 개선 방향)}
+팀 토론을 통해 세 트랙(\textbf{웹 $\cdot$ 피코 $\cdot$ 시뮬레이션})의 다음 개선 방향을
+구체화했다. 어린이가 더 빠르게 블록코딩에 몰입하고, 블록이 직관적이며, 시뮬레이션
+객체를 효율적으로 다루도록 하는 데 초점을 맞췄다.
+
+\begin{itemize}
+  \item \textbf{[웹] 사이드 인터페이스 구현} — 차시(목차)를 길게 노출하기보다,
+  \textbf{사이드 형태의 인터페이스}로 \textbf{블록코딩 화면에 빠르게 유도$\cdot$집중}시키는
+  인터페이스 개발이 필요(앞선 ‘목차 간략화$\cdot$중복 메뉴 제거’의 연장선).
+  \item \textbf{[피코] 펌웨어 거의 완성 --- 블록코딩 보완 필요} — 피코 펌웨어는 거의
+  완성 단계. 다만 블록코딩에서 \textbf{수학/논리 탭의 블록들이 직관적이지 않아} 개선이
+  필요하고, \textbf{제어 관련 블록들}도 더 다듬어야 한다.
+  \item \textbf{[시뮬레이션] 메시 배치 기능 개선} — 시뮬레이션 \textbf{메시 배치 기능}을
+  개선하되, \textbf{메시 hierarchy(계층 구조)를 도입}해 객체를 효율적으로 모델링할 수
+  있는 도구를 완성(객체별 ‘property 기반 명령 연동’ 방향과 함께 추진).
+\end{itemize}
+
+\subsection{주요 업무 — 슬라이드형 조립 시작품 제작 완성}
+Day 4의 모듈형 조립 시작품을 발전시켜, 측면 외형 패널을 \textbf{슬라이드 방식으로 밀어
+끼웠다 빼는} 조립 구조의 시작품을 완성했다. 내부 구동부$\cdot$배선을 배치한 뒤 슬라이드
+패널을 밀어 마감하는 방식으로, \textbf{나사 없이} 분해$\cdot$재조립이 되어 양산 시
+조립$\cdot$점검$\cdot$유지보수가 한층 쉬워진다.
+
+\begin{itemize}
+  \item \textbf{측면 개방$\cdot$내부 배치} — 발사대 하우징의 측면을 열어 DC 기어모터$\cdot$%
+  구동축$\cdot$배선을 내부에 배치.
+  \item \textbf{슬라이드 패널 결합} — 측면 외형 패널(도어)을 레일을 따라 \textbf{슬라이드로
+  끼워} 내부를 마감. 나사 없이 밀어 끼우는 구조라 분해$\cdot$재조립이 쉽다.
+  \item \textbf{조립 완성} — 본체$\cdot$슬라이드 패널$\cdot$상단 발사대 타워까지 결합한 완성
+  형태를 실물로 확인.
+\end{itemize}
+
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.24\linewidth}\centering
+    \includegraphics[width=\linewidth, height=5.2cm, keepaspectratio]{../img/5일차_조립_내부노출.jpg}
+    \caption{\textcircled{1} 측면 개방}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.24\linewidth}\centering
+    \includegraphics[width=\linewidth, height=5.2cm, keepaspectratio]{../img/5일차_조립_슬라이드결합.jpg}
+    \caption{\textcircled{2} 슬라이드 결합}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.24\linewidth}\centering
+    \includegraphics[width=\linewidth, height=5.2cm, keepaspectratio]{../img/5일차_조립_패널닫음.jpg}
+    \caption{\textcircled{3} 밀어 끼워 마감}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.24\linewidth}\centering
+    \includegraphics[width=\linewidth, height=5.2cm, keepaspectratio]{../img/5일차_조립_완성.jpg}
+    \caption{\textcircled{4} 조립 완성}
+  \end{subfigure}
+  \caption{슬라이드형 조립 시작품 — 측면 개방 $\to$ 슬라이드 결합 $\to$ 밀어 끼워 마감 $\to$ 완성(제작 영상 캡처)}
+\end{figure}
+
+\subsection{주요 업무 — 개발 활동 · 협업 현황 점검 (GitHub Insights)}
+통합 작업 전후의 저장소 활동을 GitHub Insights로 점검했다. 최근 1주(\textbf{6/21\,--\,6/28})
+동안 머지를 제외하고 \textbf{6명}이 \code{main}에 \textbf{30커밋}(전 브랜치 31커밋)을 푸시했고,
+\code{main} 기준 \textbf{128개 파일}에서 \textbf{+14,363 / $-$2,564} 라인이 변동됐다. 연간
+커밋$\cdot$코드 변동 그래프에서 \textbf{4\,--\,6월 집중 개발}이 뚜렷하며, 네트워크 그래프에는
+이번에 통합한 작업 브랜치들과 백업 브랜치(\code{main\_20260629})가 \code{main}으로
+모이는 흐름이 그대로 나타난다.
+
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.49\linewidth}\centering
+    \figbox{../img/5일차_github_pulse.png}
+    \caption{주간 활동 요약(Pulse) — 6명$\cdot$30커밋$\cdot$128파일$\cdot$+14,363/$-$2,564}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.49\linewidth}\centering
+    \figbox{../img/5일차_github_commits.png}
+    \caption{최근 1년 주간 커밋 — 4\,--\,6월 집중(주당 최대 35커밋)}
+  \end{subfigure}
+
+  \medskip
+  \begin{subfigure}{0.49\linewidth}\centering
+    \figbox{../img/5일차_github_codefreq.png}
+    \caption{코드 변동(Code frequency) — 대규모 추가와 리팩터링$\cdot$통합 삭제}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.49\linewidth}\centering
+    \figbox{../img/5일차_github_network.png}
+    \caption{브랜치 네트워크 — 작업$\cdot$백업 브랜치가 \code{main}으로 통합}
+  \end{subfigure}
+  \caption{5일차 — 개발 활동$\cdot$협업 현황(GitHub Insights): Pulse$\cdot$커밋$\cdot$코드 변동$\cdot$브랜치 네트워크}
+\end{figure}
+
+\section{6일차 — 코리아사이언스 디자인 멘토링 · 디자인 고도화 운영계획 · 개발 산출물(시뮬레이터·발사대)}
+\textit{2026.06.30 (화) · 원격 개발 KST}
+
+\begin{summarybox}
+교구 제작 협력 업체 \textbf{코리아사이언스의 디자인 담당자}가 진행한 \textbf{멘토링 수업}으로
+UI/UX 개발 가이드와 \textbf{디자인 개선 방향}을 함께 검토했다. 이어 \textbf{온라인 서비스(웹)와
+실물 교구}를 하나의 화성 탐사 수업 경험으로 잇는 \textbf{디자인 고도화 운영계획}을 팀이 함께
+논의$\cdot$정리했다(코리아사이언스 $\times$ 동명대 게임공학$\cdot$게임그래픽학과). 그동안의 디자인
+활동(요구사항 분석 $\to$ 개선계획 $\to$ 구체화$\cdot$스티커 $\to$ 통합 사용성 테스트)을 되짚고,
+\textbf{디자인 콘셉트$\cdot$5일 운영 흐름$\cdot$온라인 UX/UI 개선안$\cdot$실물 교구 제품화$\cdot$컬러
+시스템$\cdot$산출물 패키지}로 디자인 개발 계획을 구체화했다. 아울러 이날의 개발 산출물로
+\textbf{시뮬레이터 개발자 도구$\cdot$커스터마이징 기능}과 \textbf{발사대 3D 프린팅 디자인} 결과를
+정리했다.
+\end{summarybox}
+
+\subsection{주요 업무 — 코리아사이언스 디자인 멘토링 \& 서비스 디자인 논의}
+\textbf{코리아사이언스 디자인 담당자}의 멘토링 수업으로 UI/UX 개발 가이드와 디자인 개선
+방향을 함께 짚은 뒤, 개발 트랙과 별개로 진행된 \textbf{디자인 트랙}의 운영계획을 팀이 함께 검토$\cdot$논의했다.
+온라인 서비스와 실물 교구가 하나의 화성 탐사 수업 경험으로 이어지도록, \textbf{디자인
+콘셉트$\cdot$컬러 시스템$\cdot$온라인 UX/UI$\cdot$실물 교구 제품화$\cdot$산출물 패키지}로
+디자인 개발 계획을 정리했다.
+
+\smallskip
+\noindent\chip{조립형 코딩 어드벤처} \chip{온라인 $\leftrightarrow$ 실물 경험 연결} %
+\chip{5일 디자인 운영 흐름} \chip{UX/UI 개선안} \chip{교구 제품화$\cdot$스티커} %
+\chip{제작 가이드$\cdot$운영 매뉴얼}
+
+\begin{itemize}
+  \item \textbf{디자인 콘셉트} — ``화성 탐사 미션을 따라가며 \emph{온라인 서비스와 실물
+  교구를 함께 완성하는 조립형 코딩 어드벤처}''. 다섯 축으로 정리 — \textbf{화성 탐사}(주황
+  화성 톤$\cdot$로켓/로버/발사대), \textbf{관제실 경험}(차시$\cdot$미션$\cdot$시뮬$\cdot$점검 화면
+  연결), \textbf{조립형 제품}(3D 프린팅$\cdot$교체형 부품$\cdot$스티커), \textbf{학생 친화성}(단순$\cdot$%
+  명확한 버튼$\cdot$아이콘$\cdot$모듈명), \textbf{수업 운영성}(교사 설명$\to$학생 수행 오류 최소화).
+  설계 우선 기준은 \emph{``수업에서 바로 이해$\cdot$조립$\cdot$작동 확인이 되는가''}.
+  \item \textbf{5일 디자인 운영 흐름} — \textbf{Day 1} 코리아사이언스 특강$\cdot$요구사항
+  분석$\cdot$디자인 방향 설정(온라인=‘화성 미션 관제실’, 실물=‘직접 조립하는 화성 탐사
+  장비’) $\to$ \textbf{Day 2} 5개 화면 UX/UI 개선계획 + 4개 모듈 조립 점검(현황 점수화로
+  수정 우선순위 도출) $\to$ \textbf{Day 3} 화면 Before/After 구체화$\cdot$기능적 스티커
+  방향$\cdot$3D 프린팅 검토 $\to$ \textbf{Day 4} 수업 상황 기반 통합 사용성 테스트(화면$\to$%
+  조립$\to$코드$\to$실물 반응 연결성 점검) $\to$ \textbf{Day 5} 최종 보완$\cdot$제작 가이드$\cdot$%
+  운영 매뉴얼$\cdot$사진 기록 정리.
+  \item \textbf{온라인 서비스 UX/UI 개선안 (게임공학)} — \textbf{랜딩}: 기능 나열 $\to$
+  ``블록 코딩으로 화성을 탐사하다'' 스토리 Hero + 탐사 시작 CTA. \textbf{학습 관제실}:
+  12차시 일괄 나열의 압도감을 줄여 ‘오늘의 미션 카드’ 최상단 고정 + 분기 진행 바 +
+  전체 차시 접기. \textbf{모바일}: 하단 4탭 고정$\cdot$safe-area 대응$\cdot$터치 타겟 44pt
+  확보. \textbf{블록 코딩 진입}: 아이콘+텍스트 레이블$\cdot$온보딩 투어로 1클릭 진입.
+  \textbf{AI 도움(알비)}: 코딩 화면 상시 노출 플로팅 버튼.
+  \item \textbf{실물 교구 제품화 방향 (게임그래픽)} — 4개 모듈별 디자인 — \textbf{룰렛}(원형$\cdot$%
+  주황 포인터 유지, 의미는 교체형 스티커로 전달, 중심축 나사 고정), \textbf{알비 \& 알비카트}(조형
+  유지 + \emph{Silk Metallic Blue PLA} 소재감$\cdot$블랙/차콜 카트$\cdot$배선 정리), \textbf{화성신호등$\cdot$%
+  RPS}(공용 베이스 + 아크릴 슬롯 교체로 신호등$\leftrightarrow$가위바위보 모드 전환, 전구 색상 대신
+  아이콘 실루엣+라벨), \textbf{화성발사대}(둔탁한 박스형 $\to$ 다크 네이비$\cdot$차콜 슬림 박스형
+  재설계 + 유지보수 패널). \textbf{스티커는 장식이 아닌 기능적 그래픽}(모듈명$\cdot$조작 방향$\cdot$%
+  경고$\cdot$미션 의미)으로 통일하고, 학생 커스터마이징(이름$\cdot$감정 아이콘) 영역을 둔다.
+  \item \textbf{컬러 시스템} — 실물 교구와 웹을 통합하는 스티커$\cdot$스타일 가이드.
+  \textbf{화성 주황 \#FF6A00}(강조$\cdot$발사대 포인트$\cdot$경고), 다크 네이비 \textbf{\#0D1117}$\cdot$%
+  차콜 \textbf{\#4A515C}(본체$\cdot$패널), 화이트 \textbf{\#FFFFFF}$\cdot$라이트 그레이 \textbf{\#D9DDE2}(텍스트$\cdot$%
+  정보 구조), 알비 \textbf{메탈릭 블루 \#1F6FAE}(기술$\cdot$신뢰).
+  \item \textbf{산출물 패키지} — 별도 발표 없이 \emph{제작$\cdot$운영 기준 자료}로 정리해
+  ProgressReport에 활용 — \textcircled{1} UX/UI 개선안(랜딩$\cdot$관제실$\cdot$모바일$\cdot$AI 버튼),
+  \textcircled{2} 3D 프린팅 제작 가이드(출력 파트$\cdot$권장 재질$\cdot$결합 구조$\cdot$스티커 위치),
+  \textcircled{3} 운영 매뉴얼(학생 조립 체크리스트$\cdot$교사 점검$\cdot$오류 대응$\cdot$재조립),
+  \textcircled{4} 사진 기록(전$\cdot$후 비교).
+\end{itemize}
+
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.49\linewidth}\centering
+    \figbox{../img/6일차_멘토링_코리아사이언스.jpg}
+    \caption{코리아사이언스 디자인 멘토링 — 스크린에 UI/UX 개발 가이드를 띄우고 화면 설계 기준$\cdot$개선 방향 설명}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.49\linewidth}\centering
+    \figbox{../img/6일차_디자인개선논의.jpg}
+    \caption{디자인 개선 방향 논의 — 컴퓨터실에서 디자인 담당자와 참여 학생들이 개선 방향을 함께 논의}
+  \end{subfigure}
+
+  \medskip
+  \begin{subfigure}{0.8\linewidth}\centering
+    \figbox{../img/6일차_디자인논의.jpg}
+    \caption{서비스 디자인 논의 — 학생$\cdot$지도진이 컴퓨터실에 모여 온라인 서비스와 실물 교구를 아우르는 디자인 고도화 운영계획을 함께 검토$\cdot$논의(화면 개선안$\cdot$교구 제품화$\cdot$스티커$\cdot$컬러 방향 정리).}
+  \end{subfigure}
+  \caption{6일차 — 코리아사이언스 디자인 멘토링 $\cdot$ 디자인 개선 방향 논의 $\cdot$ 서비스 디자인 논의}
+\end{figure}
+
+\subsection{진행 논의 — 발표자료 발췌 (디자인 고도화 운영계획)}
+논의에 사용한 발표자료(\code{ARES\_design\_plan\_0630})에서 핵심 장표를 발췌했다.
+\textbf{표지$\cdot$팀 구성 $\to$ 디자인 콘셉트 $\to$ 컬러 시스템 $\to$ 알비 소재감 $\to$
+모듈별 제품 디자인} 순으로, 온라인 서비스와 실물 교구를 하나로 잇는 디자인 개발
+계획의 골격을 보여 준다(전체 21장은 원본 PDF/PPTX 참고).
+
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.48\linewidth}\centering
+    \figbox{../img/6일차_발표_표지.jpg}
+    \caption{\textcircled{1} 표지 — 디자인 고도화 운영계획}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.48\linewidth}\centering
+    \figbox{../img/6일차_발표_팀구성.jpg}
+    \caption{\textcircled{2} 팀 구성$\cdot$역할 분담}
+  \end{subfigure}
+
+  \medskip
+  \begin{subfigure}{0.48\linewidth}\centering
+    \figbox{../img/6일차_발표_콘셉트.jpg}
+    \caption{\textcircled{3} 디자인 콘셉트(조립형 코딩 어드벤처)}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.48\linewidth}\centering
+    \figbox{../img/6일차_발표_컬러시스템.jpg}
+    \caption{\textcircled{4} 컬러 시스템(\#FF6A00 외 6색)}
+  \end{subfigure}
+
+  \medskip
+  \begin{subfigure}{0.48\linewidth}\centering
+    \figbox{../img/6일차_발표_알비소재.jpg}
+    \caption{\textcircled{5} 알비 소재감(Silk Metallic Blue PLA)}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.48\linewidth}\centering
+    \figbox{../img/6일차_발표_모듈디자인.jpg}
+    \caption{\textcircled{6} 모듈별 제품 디자인 방향}
+  \end{subfigure}
+  \caption{6일차 — 발표자료 발췌(디자인 고도화 운영계획): 표지$\cdot$팀 구성$\cdot$콘셉트$\cdot$컬러$\cdot$알비 소재$\cdot$모듈 디자인}
+\end{figure}
+
+\subsection{진행 논의 — UI/UX 개발 가이드 발췌 (모바일 화면 설계)}
+온라인 서비스의 \textbf{모바일 화면 흐름}을 정의한 UI/UX 개발 가이드(\code{화성탐사블록코딩\_UIUX개발가이드})에서
+핵심 장표를 발췌했다. ``아레스와 알비의 화성탐사 코딩여행'' 콘셉트 아래 \textbf{표지$\cdot$개요$\cdot$대상/환경/컨셉}과,
+하단 5개 메뉴로 묶이는 \textbf{메인 메뉴 $\to$ 홈 $\to$ 미션 $\to$ 코딩 $\to$ 미리보기 $\to$ AI 알비} 화면 설계를
+화면 단위로 정리해 개발 기준으로 삼았다.
+
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.48\linewidth}\centering
+    \figbox{../img/6일차_가이드_표지.jpg}
+    \caption{\textcircled{1} 표지 — UI/UX 개발 가이드}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.48\linewidth}\centering
+    \figbox{../img/6일차_가이드_개요.jpg}
+    \caption{\textcircled{2} 개요(모바일$\cdot$Blockly$\cdot$분기 미션$\cdot$AI 알비)}
+  \end{subfigure}
+
+  \medskip
+  \begin{subfigure}{0.48\linewidth}\centering
+    \figbox{../img/6일차_가이드_대상환경컨셉.jpg}
+    \caption{\textcircled{3} 대상$\cdot$환경$\cdot$컨셉$\cdot$색상}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.48\linewidth}\centering
+    \figbox{../img/6일차_가이드_메인메뉴.jpg}
+    \caption{\textcircled{4} 메인 메뉴(하단 5개 아이콘 고정)}
+  \end{subfigure}
+  \caption{6일차 — UI/UX 개발 가이드 발췌 (1): 표지$\cdot$개요$\cdot$대상/환경/컨셉$\cdot$메인 메뉴}
+\end{figure}
+
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.48\linewidth}\centering
+    \figbox{../img/6일차_가이드_홈화면.jpg}
+    \caption{\textcircled{5} 홈 화면(제어 화면$\cdot$밝은 UI)}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.48\linewidth}\centering
+    \figbox{../img/6일차_가이드_미션화면.jpg}
+    \caption{\textcircled{6} 미션 화면(아코디언$\cdot$분기 색상 구분)}
+  \end{subfigure}
+
+  \medskip
+  \begin{subfigure}{0.48\linewidth}\centering
+    \figbox{../img/6일차_가이드_코딩화면.jpg}
+    \caption{\textcircled{7} 코딩 화면(코딩 영역 최대화)}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.48\linewidth}\centering
+    \figbox{../img/6일차_가이드_미리보기.jpg}
+    \caption{\textcircled{8} 미리보기 화면(결과 3D 확인)}
+  \end{subfigure}
+
+  \medskip
+  \begin{subfigure}{0.48\linewidth}\centering
+    \figbox{../img/6일차_가이드_AI알비.jpg}
+    \caption{\textcircled{9} AI 알비 화면(미션 도우미)}
+  \end{subfigure}
+  \caption{6일차 — UI/UX 개발 가이드 발췌 (2): 홈$\cdot$미션$\cdot$코딩$\cdot$미리보기$\cdot$AI 알비 화면 설계}
+\end{figure}
+
+\subsection{개발 산출물 — 시뮬레이터 개발자 도구·커스터마이징 기능}
+3D 시뮬레이터에 장면의 객체(탐사로봇 ‘알비’ 등)를 직접 조작$\cdot$커스터마이징할 수 있는
+\textbf{개발자 도구}를 추가했다(5일차 ‘객체 배치’ 작업의 연장). 객체를 선택하면 \textbf{바운딩
+박스(기즈모)}가 표시되고, \textbf{이동(Move)$\cdot$회전(Rotate)$\cdot$크기(Scale)} 세 가지 변환
+기즈모로 위치$\cdot$방향$\cdot$크기를 자유롭게 조절해 원하는 장면을 구성할 수 있다.
+
+\smallskip
+\noindent\chip{개발자 도구} \chip{바운딩 박스 기즈모} \chip{이동$\cdot$회전$\cdot$크기 변환} %
+\chip{객체 커스터마이징}
+
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.32\linewidth}\centering
+    \figbox{../img/6일차_시뮬레이터_커스터마이징1.jpg}
+    \caption{회전(Rotate) 기즈모}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.32\linewidth}\centering
+    \figbox{../img/6일차_시뮬레이터_커스터마이징2.jpg}
+    \caption{이동(Move) 기즈모}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.32\linewidth}\centering
+    \figbox{../img/6일차_시뮬레이터_커스터마이징3.jpg}
+    \caption{크기(Scale) 기즈모}
+  \end{subfigure}
+  \caption{6일차 — 시뮬레이터 개발자 도구: 바운딩 박스와 이동$\cdot$회전$\cdot$크기 변환 기즈모로 객체 커스터마이징}
+\end{figure}
+
+\subsection{개발 산출물 — 발사대 3D 프린팅 디자인}
+디자인 고도화 방향(‘화성발사대 $\to$ 다크 네이비$\cdot$차콜 \textbf{슬림 박스형} 재설계 + 유지보수
+패널’)을 반영한 \textbf{발사대(launchpad) 3D 프린팅 디자인} 결과다. 슬림한 박스형 베이스에
+\textbf{유지보수 패널(도어)}을 두고, 상단에 \textbf{로켓 가이드 갠트리 타워$\cdot$로켓$\cdot$레이더
+디시}를 배치해 실물 출력$\cdot$조립을 전제로 모델링했다.
+
+\smallskip
+\noindent\chip{화성발사대} \chip{슬림 박스형 외장} \chip{유지보수 패널} \chip{3D 프린팅 출력용}
+
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.42\linewidth}\centering
+    \figbox{../img/6일차_발사대_출력디자인.png}
+    \caption{발사대 출력 디자인 — 슬림 박스형 베이스$\cdot$유지보수 패널$\cdot$갠트리 타워$\cdot$로켓$\cdot$레이더}
+  \end{subfigure}
+  \caption{6일차 — 발사대 3D 프린팅 디자인(다크 네이비$\cdot$차콜 슬림 외장 방향 반영)}
+\end{figure}
+
+\section{7일차 — 펌웨어 서보 중립 조정 · 모바일 테마 통일(폰트·UI) · 시뮬레이터 기즈모 통합}
+\textit{2026.07.01 (수) · 원격 개발 KST}
+
+\begin{summarybox}
+세 트랙을 병행했다. \textbf{펌웨어}는 정지 명령에도 연속회전 서보 바퀴가 미세하게 도는
+문제를 \textbf{중립 듀티}를 \textbf{5000 $\to$ 4900}으로 조정해 해결하고 좌$\cdot$우 서보
+동작을 확인했다. \textbf{웹 인터페이스}는 화면 전체를 \textbf{모바일 테마로 통일}하는 과정에서
+발생한 \code{ui.js} 충돌을 \textbf{통합 main 동작 확인 $\to$ 재-pull로 각 브랜치 갱신} 절차로
+정리하고, 강원교육튼튼 폰트$\cdot$관제실 차시 버튼화$\cdot$개요 모바일 노출$\cdot$코딩 환경
+블록 카테고리 색상을 적용했다. \textbf{시뮬레이터}는 통합 관제실 환경에서
+\textbf{기즈모(이동$\cdot$회전$\cdot$크기)} 동작을 확인하고, 다음 단계로 \textbf{컴포넌트 기반
+객체 동작} 삽입 계획을 세웠다.
+\end{summarybox}
+
+\subsection{펌웨어(Pico) — 서보 모터 중립 펄스 조정}
+정지 명령을 보내도 연속회전 서보 바퀴가 완전히 멈추지 않고 미세하게 도는 문제가 있었다.
+정지 기준인 \textbf{중립 듀티}(\code{system\_config.py}의 \code{left\_neutral\_duty}$\cdot$%
+\code{right\_neutral\_duty}, \code{wheel.py}에서 사용)를 정확한 값으로 \textbf{5000 $\to$ 4900}으로
+조정해 바퀴가 완전히 정지하도록 맞추고, \textbf{좌$\cdot$우 서보}를 각각 동작 확인했다.
+
+\smallskip
+\noindent\chip{중립 듀티 5000$\to$4900} \chip{정지 미세 회전 해결} \chip{좌$\cdot$우 서보 동작 확인}
+
+\begin{itemize}
+  \item \textbf{문제} — 정지 상태에서도 연속회전 서보가 미세하게 회전(중립값 오차).
+  \item \textbf{조치} — 중립 듀티를 \textbf{5000 $\to$ 4900}으로 조정해 좌$\cdot$우 바퀴 정지 확인.
+  \item \textbf{향후 조치} — 4900을 기본 중립으로 사용하되, \textbf{서보 개체차}로 중립값이 다른
+  경우를 대비해 \textbf{서보별 미세조정 파라미터}를 추가한다.
+\end{itemize}
+
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.32\linewidth}\centering
+    \figbox{../img/7일차_개발현장1.jpg}
+    \caption{개발 현장(컴퓨터실)}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.32\linewidth}\centering
+    \figbox{../img/7일차_개발현장2.jpg}
+    \caption{시뮬레이터$\cdot$하드웨어 점검}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.32\linewidth}\centering
+    \figbox{../img/7일차_개발현장3.jpg}
+    \caption{체크리스트$\cdot$Pico 배선}
+  \end{subfigure}
+  \caption{7일차 — 개발 현장: 펌웨어(서보)$\cdot$웹$\cdot$시뮬레이터 트랙 병행}
+\end{figure}
+
+\subsection{웹 인터페이스 — 모바일 테마 통일 \& \code{ui.js} 충돌 해결}
+서비스 화면을 \textbf{모바일 환경 테마로 통일}하는 과정에서 여러 브랜치가 같은 \code{ui.js}를
+수정해 \textbf{충돌}이 발생했다. \textbf{통합된 main 브랜치의 동작을 먼저 확인}한 뒤, 이를
+\textbf{각 작업 브랜치가 다시 pull하여 갱신}하는 절차로 정리해 충돌을 해소하고 기준선을
+맞췄다. 그 결과로 \textbf{강원교육튼튼} 폰트 적용, 관제실 \textbf{차시 버튼화$\cdot$미션 리스트},
+개요 \textbf{모바일 아코디언 노출}, 코딩 환경 \textbf{블록 카테고리 색상 체계}를 반영했다.
+
+\smallskip
+\noindent{\raggedright\chip{모바일 테마 통일} \chip{ui.js 충돌 해결(재-pull 갱신)} %
+\chip{강원교육튼튼 폰트} \chip{차시 버튼$\cdot$미션 리스트} \chip{블록 카테고리 색상}\par}
+
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.46\linewidth}\centering
+    \figbox{../img/7일차_폰트적용_관제실.png}
+    \caption{폰트 적용(관제실) — 강원교육튼튼}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.46\linewidth}\centering
+    \figbox{../img/7일차_차시_미션리스트.png}
+    \caption{차시 버튼$\cdot$미션 리스트}
+  \end{subfigure}
+
+  \medskip
+  \begin{subfigure}{0.46\linewidth}\centering
+    \figbox{../img/7일차_개요_모바일노출.png}
+    \caption{개요 모바일 아코디언 노출}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.46\linewidth}\centering
+    \figbox{../img/7일차_코딩_블록카테고리.png}
+    \caption{코딩 환경 블록 카테고리 색상}
+  \end{subfigure}
+  \caption{7일차 — 모바일 테마 통일: 폰트$\cdot$차시$\cdot$개요$\cdot$코딩 화면 디자인}
+\end{figure}
+
+\subsection{시뮬레이터 — 기즈모 동작 확인 \& 컴포넌트 기반 확장 계획}
+통합된 관제실 환경에서 \textbf{기즈모(이동$\cdot$회전$\cdot$크기)}가 정상 동작함을 확인했다. 다음
+단계로, 명령에 반응하는 \textbf{컴포넌트 기반 객체 동작}을 시뮬레이션에 삽입할 계획이다 ---
+\textbf{LED}(0$\cdot$1$\cdot$2$\cdot$3$\cdot$4$\cdot$5) + \textbf{모터}(축$\cdot$이동) +
+\textbf{발사}(이동$\cdot$폭발$\cdot$화염).
+
+\smallskip
+\noindent\chip{기즈모 통합 동작 확인} \chip{컴포넌트 기반 객체 동작(계획)}
+
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.62\linewidth}\centering
+    \figbox{../img/7일차_시뮬_기즈모통합.png}
+    \caption{관제실 통합 시뮬레이터 — 알비 + Move$\cdot$Rotate$\cdot$Scale 기즈모}
+  \end{subfigure}
+  \caption{7일차 — 시뮬레이터 기즈모 환경 통합 결과}
+\end{figure}
+
+\subsection{주요 코드 변경 요약 (오늘 커밋 기준)}
+오늘(2026.07.01) 팀원별 작업 브랜치를 \code{main}으로 통합한 결과, 문서를 제외한 코드 변화는
+\textbf{32개 파일에서 +2,333 / $-$942 라인}(\code{git} 기준)이다. 다섯 트랙으로 요약한다.
+
+\begin{itemize}
+  \item \textbf{펌웨어 --- 서보 정지 튜닝}(\code{wheel.py}$\cdot$\code{system\_config.py}$\cdot$%
+  \code{ModelFactorySetting.txt}) — 정지 기준인 \textbf{중립 듀티}를 좌$\cdot$우 개별
+  설정값(\code{left/right\_neutral\_duty})으로 분리해 설정 파일에서 로드하고, \code{reload\_config()}로
+  리부트 없이 재적용. 안전 듀티 범위(2500$\sim$7500)$\cdot$정지각(90) 도입, 실측 튜닝값 \textbf{4900} 적용.
+  \item \textbf{시뮬레이터 기즈모}(\code{Sim\_Parts/editor\_controls.js} 191줄 개편$\cdot$%
+  \code{vendor/three-bundle*}$\cdot$\code{package.json}) — three.js \textbf{TransformControls} 기반
+  이동$\cdot$회전$\cdot$크기 기즈모(번들 미포함 시 자동 비활성화).
+  \item \textbf{블록코딩 --- 새 블록 호환}(\code{blocklyconfig.js} +201$\cdot$\code{bluetooth.js}$\cdot$%
+  \code{examples/*.xml}) — 서보$\cdot$DC 모터 등 블록 라벨$\cdot$동적 이름과 예제 XML을 새 블록코딩 규격에 맞춤.
+  \item \textbf{차시$\cdot$미션 리스트}(\code{main.js} +192$\cdot$\code{commandexecutor.js}$\cdot$%
+  \code{overview.html}) — \code{localStorage} 기반 차시별 미션(1$\sim$4) 완료 추적$\cdot$리스트 렌더.
+  \item \textbf{서비스 서체$\cdot$모바일 셸}(\code{fonts/fonts.css}$\cdot$\code{styles.css}$\cdot$%
+  \code{mobile-preview.js} 등) — 강원교육튼튼 자체 호스팅 woff2, 768px 모바일 프레임 셸.
+\end{itemize}
+
+\begin{lstlisting}[style=py, caption={\code{Pico/wheel.py} $\cdot$ \code{ModelFactorySetting.txt} --- 서보 중립 듀티를 좌·우 설정값으로 분리하고 4900으로 튜닝}]
+MIN_DUTY, MAX_DUTY, STOP_ANGLE = 2500, 7500, 90
+
+# split neutral (stop) duty into per-wheel config values, load from file
+self.neutral_duties = [
+    self._get_int_config('right_neutral_duty', 5000),
+    self._get_int_config('left_neutral_duty', 5000),
+]
+
+def reload_config(self):        # re-apply neutral duty without reboot
+    self.neutral_duties = [ ... ]
+
+# ModelFactorySetting.txt: left/right_neutral_duty = 4900  (removes idle drift)
+\end{lstlisting}
+
+\begin{lstlisting}[style=js, caption={\code{Web/Sim\_Parts/editor\_controls.js} --- three.js TransformControls 기반 이동·회전·크기 기즈모}]
+// gizmo (translate / rotate / scale) via three.js TransformControls
+this.TransformControls = this.A?.TransformControls;
+this.enabled = !!this.TransformControls;   // silently disabled if not bundled
+
+this.transform = new this.TransformControls(this.camera, this.dom);
+this.transform.setMode(this.mode);         // 'translate' | 'rotate' | 'scale'
+this.transform.setSpace('world');
+this.transform.setSize(0.85);
+\end{lstlisting}
+
+\begin{lstlisting}[style=js, caption={\code{Web/main.js} --- localStorage 기반 차시별 미션(1$\sim$4) 완료 추적}]
+const MISSION_PROGRESS_KEY = 'ares_completed_missions_v1';
+const missionProgressId = (lesson, mission) => `${lesson}-${mission}`;
+
+function completedMissionCount(lesson) {     // count 0..4 done per lesson
+  const done = getCompletedMissions();
+  let n = 0;
+  for (let m = 1; m <= 4; m += 1)
+    if (done.has(missionProgressId(lesson, m))) n += 1;
+  return n;
+}
+\end{lstlisting}
+
+\section{8일차 — 시뮬레이터 객체 삽입 기능 구현 · 관제실·개요 UX 개편 · 블록코딩 페이지 디자인 개선}
+\textit{2026.07.02 (목) · 컴퓨터실 개발 KST}
+
+\begin{summarybox}
+컴퓨터실에서 개발을 이어갔다. \textbf{시뮬레이터}는 7일차에 계획한 \textbf{객체 삽입 기능}을
+실제로 구현해, 3D 장면에 \textbf{박스$\cdot$구$\cdot$마커}를 생성하고 \textbf{이동$\cdot$회전$\cdot$크기}
+기즈모로 배치$\cdot$변형할 수 있게 했다. \textbf{웹 인터페이스}는 관제실$\cdot$개요 화면을
+\textbf{차시$\cdot$미션 통합 아코디언}으로 재구성하고, 뷰 전환에 \textbf{슬라이드$\cdot$페이드
+애니메이션}과 \textbf{차시 정보 블루화}$\cdot$\textbf{하단바 코딩 탭}을 추가했으며,
+\textbf{하단 내비게이션을 데스크톱에서도 표시}하도록 반응형 정책을 바꿨다.
+\textbf{블록 카테고리 색상 팔레트}를 새로 정의하고, \textbf{블록코딩 페이지의 디자인 개선 계획}을
+시안으로 정리했다.
+\end{summarybox}
+
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.32\linewidth}\centering
+    \figbox{../img/8일차_개발현장1.jpg}
+    \caption{개발 현장 — 코딩$\cdot$실행 로그}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.32\linewidth}\centering
+    \figbox{../img/8일차_개발현장2.jpg}
+    \caption{컴퓨터실 전경}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.32\linewidth}\centering
+    \figbox{../img/8일차_개발현장3.jpg}
+    \caption{페어 개발$\cdot$논의}
+  \end{subfigure}
+  \caption{8일차 — 개발 현장: 서비스$\cdot$시뮬레이터$\cdot$펌웨어 트랙 병행}
+\end{figure}
+
+\subsection{시뮬레이터 — 객체 삽입 기능 구현 (7일차 계획 실현)}
+7일차에 세운 \textbf{컴포넌트 기반 객체 삽입 계획}을 실제 기능으로 구현했다. 시뮬레이터 화면의
+\textbf{CREATE OBJECT} 메뉴에서 \textbf{Box$\cdot$Sphere$\cdot$Marker}를 3D 장면에 생성하고,
+\textbf{Move$\cdot$Rotate$\cdot$Scale} 기즈모로 위치$\cdot$방향$\cdot$크기를 조정할 수 있다. 생성한
+객체는 \textbf{Delete spawned}로 일괄 제거한다. 아래 캡처는 기능 시연 \textbf{동영상에서 발췌}한
+삽입 흐름이다.
+
+\smallskip
+\noindent\chip{CREATE OBJECT (Box$\cdot$Sphere$\cdot$Marker)} \chip{Move$\cdot$Rotate$\cdot$Scale 기즈모} %
+\chip{다중 객체 배치$\cdot$선택} \chip{Delete spawned}
+
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.32\linewidth}\centering
+    \figbox{../img/8일차_시뮬_객체메뉴.jpg}
+    \caption{\textcircled{1} 객체 생성 메뉴(Box$\cdot$Sphere$\cdot$Marker)}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.32\linewidth}\centering
+    \figbox{../img/8일차_시뮬_박스삽입.jpg}
+    \caption{\textcircled{2} 박스 삽입 + 이동 기즈모(RGB 축)}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.32\linewidth}\centering
+    \figbox{../img/8일차_시뮬_객체배치.jpg}
+    \caption{\textcircled{3} 박스$\cdot$구$\cdot$마커 다중 배치}
+  \end{subfigure}
+  \caption{8일차 — 시뮬레이터 객체 삽입 기능(동영상 발췌): 메뉴 → 박스 생성 → 다중 객체 배치$\cdot$변형}
+\end{figure}
+
+\subsection{웹 인터페이스 — 관제실·개요 UX 개편 \& 하단 내비 데스크톱 표시}
+관제실$\cdot$개요 화면을 \textbf{차시$\cdot$미션 통합 아코디언}으로 재구성했다. 차시 정보를 미션 목록
+위로 올리고 \textbf{푸른색 팔레트}로 구분했으며, 개요/차시/미션 뷰 전환에 \textbf{슬라이드-인},
+미션 내부 모드 전환에 \textbf{페이드(1s)} 애니메이션을 넣었다. 아코디언 여닫이는
+\textbf{열림 2s$\cdot$닫힘 1s}로 조정했다. 하단바에 \textbf{코딩 탭}을 추가해 \code{localStorage}에
+기록된 미션의 블록코딩으로 바로 진입하도록 하고(3$\to$4탭), 기존에 모바일($\leq$768px)에서만
+보이던 \textbf{하단 내비게이션을 데스크톱에서도 표시}하도록 반응형 정책을 바꿨다. 서비스 첫 화면
+인사 문구도 간결화했다.
+
+\smallskip
+\noindent{\raggedright\chip{차시$\cdot$미션 통합 아코디언} \chip{차시정보 블루화} %
+\chip{슬라이드$\cdot$페이드 전환} \chip{하단바 코딩 탭(4탭)} \chip{하단 내비 데스크톱 표시} %
+\chip{미션 기록(localStorage)}\par}
+
+\begin{itemize}
+  \item \textbf{차시$\cdot$미션 아코디언} — 차시를 아코디언으로 접고 펴며 차시별 미션(0/4 진행)을
+  리스트로 노출. 차시 정보를 미션 위로 이동하고 블루 계열로 차별화.
+  \item \textbf{화면 전환 애니메이션} — 뷰 전환 슬라이드-인 + 미션 내부 모드 전환 페이드(1s),
+  아코디언 여닫이 \textbf{열림 2s$\cdot$닫힘 1s}.
+  \item \textbf{하단 내비 데스크톱 표시} — \code{@media (min-width:769px)}의 강제 숨김을 제거하고,
+  고정 바가 콘텐츠를 가리지 않도록 \textbf{컨테이너 높이를 내비 높이만큼 축소}. AI 패널도 내비 위로 올림.
+\end{itemize}
+
+\subsection{블록코딩 페이지 — 디자인 개선 계획 \& 블록 카테고리 색상}
+블록코딩 화면의 \textbf{디자인 개선 계획}을 시안으로 정리했다. 좌측 \textbf{카테고리
+팔레트}(동작$\cdot$출력$\cdot$발사$\cdot$감지$\cdot$제어$\cdot$변수$\cdot$수학$\cdot$함수), 가운데
+\textbf{워크스페이스}(``블록을 끌어와 미션을 만들어보세요!''), \textbf{전송$\cdot$실행} 버튼과
+\textbf{+/$-$$\cdot$휴지통} 도구, \textbf{AI 도움} 패널, 하단 4탭 내비를 한 화면에 배치한 모바일
+레이아웃이다. 함께 \textbf{블록 카테고리 색상 팔레트}도 새로 정의했다(동작 \code{\#cf3d37}$\cdot$%
+출력 \code{\#d68fa5}$\cdot$발사 \code{\#dcc342}$\cdot$감지 \code{\#7daa4d}$\cdot$제어 \code{\#2b638f}$\cdot$%
+변수 \code{\#5483b5}$\cdot$수학 \code{\#cacacb}$\cdot$함수 \code{\#727171}).
+
+\smallskip
+\noindent\chip{블록코딩 디자인 시안} \chip{카테고리 팔레트} \chip{워크스페이스$\cdot$전송/실행} %
+\chip{AI 도움 패널} \chip{카테고리 색상 재정의}
+
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.82\linewidth}\centering
+    \figbox{../img/8일차_블록코딩_디자인.png}
+    \caption{블록코딩 페이지 디자인 시안 — (좌) 카테고리 팔레트$\cdot$빈 워크스페이스, (중) 전송$\cdot$실행 도구$\cdot$AI 도움, (우) 소리$\cdot$DC 모터 블록 예제. 하단 4탭(미션$\cdot$코딩$\cdot$시뮬레이션$\cdot$AI도움)}
+  \end{subfigure}
+  \caption{8일차 — 블록코딩 페이지 디자인 개선 시안}
+\end{figure}
+
+\subsection{주요 코드 변경 요약 (오늘 커밋 기준)}
+오늘(2026.07.02) 커밋 \textbf{8건}을 반영했다. 개발용 \code{dev.html} 문서를 포함해
+\textbf{6개 파일에서 +817 / $-$79 라인}(\code{git} 기준)이 바뀌었다. 세 갈래로 요약한다.
+
+\begin{itemize}
+  \item \textbf{관제실$\cdot$개요 UX 개편}(\code{main.js} +274$\cdot$\code{styles.css}$\cdot$%
+  \code{main.html}$\cdot$\code{overview.html}) — 차시$\cdot$미션 통합 아코디언(여닫이 2s/1s), 뷰 전환
+  슬라이드$\cdot$페이드, 차시정보 블루화, 하단바 코딩 탭(3$\to$4), 미션 기록(\code{localStorage}).
+  \item \textbf{하단 내비 데스크톱 표시}(\code{styles.css}) — \code{$\geq$769px} 강제 숨김 제거 +
+  컨테이너 높이 축소로 여백 확보, AI 패널 위치 보정.
+  \item \textbf{블록 카테고리 색상}(\code{main.html}) — 8개 카테고리 색상을 새 팔레트로 교체. 아울러
+  개발용 \code{dev.html}에 \textbf{2차 Refactoring$\cdot$디자인 계획}(+396)을 문서화.
+\end{itemize}
+
+\begin{lstlisting}[style=json, caption={\code{Web/styles.css} --- 하단 내비를 데스크톱에서도 표시(강제 숨김 제거 + 컨테이너 높이 축소)}]
+/* desktop (>=769px): show bottom nav, shrink container by nav height */
+@media (min-width: 769px) {
+    .container {
+        height: calc(100dvh - var(--mobile-bottom-nav-height));
+        max-height: calc(100dvh - var(--mobile-bottom-nav-height));
+    }
+}
+.mobile-bottom-nav { display: grid; }          /* shown on mobile + desktop */
+.ai-panel { bottom: calc(20px + var(--mobile-bottom-nav-height)); }  /* above nav */
+\end{lstlisting}
+
+\begin{lstlisting}[style=js, caption={\code{Web/main.js} --- 아코디언 여닫이 애니메이션(열림 2s·닫힘 1s)}]
+const ACCORDION_OPEN_MS  = 2000;
+const ACCORDION_CLOSE_MS = 1000;
+
+function openAccordion(el) {
+  el.classList.remove('accordion-closing', 'accordion-opening');
+  el.classList.add('accordion-opening');
+  el._accTimer = setTimeout(done, ACCORDION_OPEN_MS + 120);
+}
+function closeAccordion(el) {
+  if (el.classList.contains('accordion-closing')) return; // ignore if already closing
+  el.classList.add('accordion-closing');
+}
+\end{lstlisting}
+
+\begin{lstlisting}[style=json, caption={\code{Web/main.html} --- 블록 카테고리 색상 팔레트 재정의}]
+<category id="category_motion"  colour="#cf3d37">   <!-- motion:  orange -> red   -->
+<category id="category_output"  colour="#d68fa5">   <!-- output:  red    -> pink  -->
+<category id="category_gun"     colour="#dcc342">   <!-- launch:  orange -> gold  -->
+<category id="category_sensors" colour="#7daa4d">   <!-- sensor:  blue   -> green -->
+<category id="category_control" colour="#2b638f">   <!-- control -->
+\end{lstlisting}
+
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.82\linewidth}\centering
+    \figbox{../img/8일차_커밋히스토리.png}
+    \caption{오늘 커밋 히스토리 — GitHub Desktop에서 본 2026.07.02 커밋 목록과 \code{blockly label color change}(카테고리 \code{colour} 값 교체) diff}
+  \end{subfigure}
+  \caption{8일차 — 오늘(2026.07.02) 커밋 히스토리}
+\end{figure}
+
+\section{9일차 — UI 디자인 시안·실서비스 적용 · 시뮬레이터 Hierarchy 편집기 · 발사대 조립 테스트 · 전체 코드 점검(치명 결함 4건 수정)}
+\textit{2026.07.03 (금) · 컴퓨터실 개발 KST}
+
+\begin{summarybox}
+컴퓨터실에서 \textbf{디자인$\cdot$서비스$\cdot$시뮬레이터$\cdot$실물 교구$\cdot$펌웨어} 트랙을 병행했다.
+\textbf{UI 디자인 시안}을 Adobe Illustrator로 정리해 \textbf{랜딩(탐사선 연결)$\cdot$학습 관제실(12차시)$\cdot$%
+미션 화면(아레스$\cdot$알비 대화)$\cdot$블록코딩$\cdot$대시보드}까지 앱 전 화면의 설계안을 완성하고,
+이를 \textbf{실제 웹 서비스에 적용}했다. \textbf{시뮬레이터}는 5일차에 방향을 잡은 \textbf{메시
+계층(Hierarchy) 편집기}를 구현해, 씬의 객체(알비 본체$\cdot$눈/가슴 LED$\cdot$삽입 박스)를
+\textbf{계층 목록으로 관리}하고 선택$\cdot$\textbf{이동$\cdot$회전$\cdot$크기} 편집을 하도록 했다.
+실물 교구는 \textbf{화성발사대 조립 테스트}를 진행해, 6일차 디자인 고도화 방향대로 \textbf{크림슨 톤
+외장과 기능적 그래픽(‘KSLV-II NURI’$\cdot$‘LAUNCH AREA KEEP CLEAR’)}을 입힌 3D 프린팅
+부품의 조립성을 실물로 확인했다. 아울러 \textbf{서비스 전체 코드 정밀 점검(코드 리뷰)}으로
+\textbf{치명(HIGH) 결함 4건}(자석 표시 반전$\cdot$설정 오타 부팅 불가$\cdot$BLE 응답 어긋남$\cdot$%
+비상정지 지연)과 \textbf{중간(MEDIUM) 5건}을 발견해 당일 \textbf{수정$\cdot$자동화 검증}까지 완료했다.
+\end{summarybox}
+
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.32\linewidth}\centering
+    \includegraphics[width=\linewidth, height=4.6cm, keepaspectratio]{../img/9일차_개발현장1.jpg}
+    \caption{개발 현장 — 코딩$\cdot$설계 병행}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.32\linewidth}\centering
+    \includegraphics[width=\linewidth, height=4.6cm, keepaspectratio]{../img/9일차_개발현장2.jpg}
+    \caption{컴퓨터실 전경}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.32\linewidth}\centering
+    \includegraphics[width=\linewidth, height=4.6cm, keepaspectratio]{../img/9일차_UI디자인작업.jpg}
+    \caption{Illustrator UI 디자인 작업}
+  \end{subfigure}
+  \caption{9일차 — 개발 현장: 디자인$\cdot$서비스$\cdot$시뮬레이터$\cdot$펌웨어 트랙 병행}
+\end{figure}
+
+\subsection{디자인 — UI 설계안(시안) 완성 (앱 전 화면)}
+6$\cdot$8일차의 디자인 방향과 개선 계획을 이어받아, Adobe Illustrator로 앱 \textbf{전 화면의 UI
+설계안(시안)}을 정리했다. \textbf{랜딩(‘화성 탐사선 제어 --- 탐사선 연결’)}, \textbf{학습 관제실}(12차시
+카드형 목록 + 차시별 미션 접기/펴기), \textbf{미션 화면}(아레스$\cdot$알비 캐릭터 대화 + 학습 목표 +
+‘샘플 코드 보기’ 토글 + 이전/다음 미션), \textbf{블록코딩}(8개 카테고리 팔레트$\cdot$워크스페이스$\cdot$%
+실행/전송/로그$\cdot$AI 도움), \textbf{대시보드(점검)}까지 한 벌의 시안으로 묶어, \textbf{하단 5-탭
+내비게이션(미션$\cdot$코딩$\cdot$신호연결$\cdot$시뮬레이션$\cdot$AI도움)}과 \textbf{화성 주황 포인트}로 화면 간
+톤을 통일했다.
+
+\smallskip
+\noindent{\raggedright\chip{랜딩$\cdot$탐사선 연결} \chip{학습 관제실(12차시)} \chip{미션 대화$\cdot$학습 목표} %
+\chip{블록코딩 팔레트} \chip{대시보드(점검)} \chip{하단 5-탭 내비} \chip{화성 주황 포인트}\par}
+
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.24\linewidth}\centering
+    \fbox{\includegraphics[width=\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax, height=7.2cm, keepaspectratio]{../img/9일차_설계안_랜딩.png}}
+    \caption{랜딩 — 탐사선 연결}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.24\linewidth}\centering
+    \fbox{\includegraphics[width=\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax, height=7.2cm, keepaspectratio]{../img/9일차_설계안_관제실.png}}
+    \caption{학습 관제실(12차시)}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.24\linewidth}\centering
+    \fbox{\includegraphics[width=\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax, height=7.2cm, keepaspectratio]{../img/9일차_설계안_미션.png}}
+    \caption{미션 — 아레스$\cdot$알비 대화}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.24\linewidth}\centering
+    \fbox{\includegraphics[width=\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax, height=7.2cm, keepaspectratio]{../img/9일차_설계안_블록코딩.png}}
+    \caption{블록코딩 — 팔레트$\cdot$완성 블록}
+  \end{subfigure}
+  \caption{9일차 — UI 디자인 시안: 랜딩 $\to$ 학습 관제실 $\to$ 미션 화면 $\to$ 블록코딩(하단 5-탭 내비 공통)}
+\end{figure}
+
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.30\linewidth}\centering
+    \fbox{\includegraphics[width=\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax, height=12.5cm, keepaspectratio]{../img/9일차_설계안_대시보드.png}}
+    \caption{대시보드(점검) 시안 — 연결 상태$\cdot$센서 텔레메트리$\cdot$시스템 자원$\cdot$수동 제어}
+  \end{subfigure}
+  \caption{9일차 — 대시보드(점검) 화면 시안(스크롤 전체): ‘ARES 미션 컨트롤’의 연결$\cdot$센서$\cdot$자원$\cdot$수동 제어 카드}
+\end{figure}
+
+\subsection{UI 적용 — 설계안의 실제 웹 서비스 반영}
+완성한 시안을 \textbf{실제 웹 서비스에 적용}했다. 학습 관제실(개요)과 미션 화면을 시안대로
+반영해, \textbf{차시$\cdot$미션 아코디언}과 \textbf{미션별 아레스$\cdot$알비 대화$\cdot$학습 목표$\cdot$샘플(생성)
+코드 보기}가 실제 화면에서 동작함을 확인했다. 아래는 배포 서비스를 실기(모니터)에서 구동한
+모습으로, 시안의 톤$\cdot$구성이 그대로 반영됐다.
+
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.44\linewidth}\centering
+    \includegraphics[width=\linewidth, height=6.6cm, keepaspectratio]{../img/9일차_UI적용_개요.jpg}
+    \caption{학습 관제실(개요) 적용 — 차시$\cdot$미션 아코디언}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.44\linewidth}\centering
+    \includegraphics[width=\linewidth, height=6.6cm, keepaspectratio]{../img/9일차_UI적용_미션.jpg}
+    \caption{미션 화면 적용 — ‘3차시 미션 1: 알비의 눈 반짝!’ 대화$\cdot$학습 목표}
+  \end{subfigure}
+  \caption{9일차 — UI 설계안의 실제 웹 서비스 적용(배포본 실기 구동)}
+\end{figure}
+
+\subsection{시뮬레이터 — 메시 계층(Hierarchy) 편집기 구현 (5일차 방향 실현)}
+5일차 토론에서 방향을 잡고 8일차에 \textbf{객체 삽입 기능}으로 이어진 시뮬레이터 개선을,
+\textbf{메시 계층(Hierarchy) 편집기}로 발전시켰다. 화면 우측에 \textbf{Hierarchy 패널}을 두어 씬의
+객체를 \textbf{계층 목록}으로 보여준다 --- 루트 \code{albi-body}(‘알비와 함께’) 아래
+\textbf{Albi Eye L/R LED$\cdot$Albi Chest LED} 등 알비의 부품과, 사용자가 삽입한 \textbf{Box}
+객체가 함께 나열된다. 목록에서 객체를 \textbf{선택}하면 3D 뷰에 바운딩 박스$\cdot$기즈모가 표시되고,
+하단의 \textbf{Move$\cdot$Rotate$\cdot$Scale}로 위치$\cdot$방향$\cdot$크기를 편집한다. 이로써 8일차의 단순
+삽입을 넘어 \textbf{씬 그래프 기반의 객체 관리}가 가능해졌다. 아래 캡처는 기능 시연
+\textbf{동영상에서 발췌}했다.
+
+\smallskip
+\noindent{\raggedright\chip{Hierarchy 패널} \chip{albi-body $\to$ Eye/Chest LED 계층} %
+\chip{삽입 Box 관리} \chip{목록 선택 $\leftrightarrow$ 기즈모} \chip{Move$\cdot$Rotate$\cdot$Scale}\par}
+
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.32\linewidth}\centering
+    \includegraphics[width=\linewidth, height=5.2cm, keepaspectratio]{../img/9일차_시뮬_hierarchy구현.jpg}
+    \caption{\textcircled{1} 구현 현장 — 시뮬레이터 + 편집기 코드}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.32\linewidth}\centering
+    \includegraphics[width=\linewidth, height=5.2cm, keepaspectratio]{../img/9일차_시뮬_hierarchy_박스A.jpg}
+    \caption{\textcircled{2} Hierarchy 목록 + Box 선택$\cdot$이동 기즈모}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.32\linewidth}\centering
+    \includegraphics[width=\linewidth, height=5.2cm, keepaspectratio]{../img/9일차_시뮬_hierarchy_박스B.jpg}
+    \caption{\textcircled{3} 다중 Box(7$\cdot$8) 계층 관리}
+  \end{subfigure}
+  \caption{9일차 — 시뮬레이터 메시 계층(Hierarchy) 편집기(동영상 발췌): 계층 목록 $\to$ 객체 선택 $\to$ 기즈모 편집}
+\end{figure}
+
+\subsection{실물 교구 — 화성발사대 조립 테스트 (디자인 고도화 반영)}
+6일차 디자인 고도화 방향(다크 톤$\cdot$기능적 그래픽)을 반영한 \textbf{화성발사대}의 3D 프린팅
+부품으로 \textbf{조립 테스트}를 진행했다. \textbf{크림슨(다크 레드) 외장 패널}과 \textbf{흰색 내부 본체}가
+끼워 맞춰지는 모듈형 구조로, 전면에 \textbf{디스플레이 창$\cdot$제어 패널}, 측면에 \textbf{DC 기어모터$\cdot$%
+LED 어레이}, 외장에 \textbf{기능적 그래픽 데칼}(‘\textbf{KSLV-II NURI}’ 로켓 마킹, ‘\textbf{LAUNCH
+AREA KEEP CLEAR}’ 경고 그래픽)을 입혔다. 부품 전개 $\to$ 그래픽 패널 결합 $\to$ 전면 컨트롤부
+조립까지 실물로 맞춰 보며 \textbf{조립성$\cdot$끼움 정밀도$\cdot$배선 정리}를 점검했다. 아래 캡처는
+조립 \textbf{동영상에서 발췌}했다.
+
+\smallskip
+\noindent{\raggedright\chip{크림슨 외장 + 흰색 본체} \chip{디스플레이 창$\cdot$제어 패널} %
+\chip{DC 기어모터$\cdot$LED 어레이} \chip{기능적 그래픽 데칼(KSLV-II NURI)} \chip{모듈형 조립성 점검}\par}
+
+\begin{figure}[H]\centering
+  \begin{subfigure}{0.32\linewidth}\centering
+    \includegraphics[width=\linewidth, height=5.4cm, keepaspectratio]{../img/9일차_조립_부품전개.jpg}
+    \caption{\textcircled{1} 부품 전개 — 외장$\cdot$데칼$\cdot$DC모터$\cdot$LED}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.32\linewidth}\centering
+    \includegraphics[width=\linewidth, height=5.4cm, keepaspectratio]{../img/9일차_조립_그래픽패널.jpg}
+    \caption{\textcircled{2} 그래픽 패널(‘KSLV-II NURI’) 결합}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.32\linewidth}\centering
+    \includegraphics[width=\linewidth, height=5.4cm, keepaspectratio]{../img/9일차_조립_완성.jpg}
+    \caption{\textcircled{3} 전면 컨트롤부$\cdot$디스플레이 창 조립}
+  \end{subfigure}
+  \caption{9일차 — 화성발사대 조립 테스트(동영상 발췌): 부품 전개 $\to$ 그래픽 패널 결합 $\to$ 전면 컨트롤부 조립}
+\end{figure}
+
+\subsection{문제 점검 — 전체 코드 리뷰 (웹·펌웨어·시뮬레이터·통신 프로토콜)}
+네 영역을 병렬로 정밀 점검했다: ① 웹 코어(블록 정의$\leftrightarrow$툴박스$\leftrightarrow$실행기 연결$\cdot$BLE 송수신),
+② 3D 시뮬레이터(모듈 import/export$\cdot$에셋 경로$\cdot$디스패치), ③ Pico 펌웨어(명령 디스패치$\cdot$모듈
+가드$\cdot$MicroPython 제약), ④ 세 계층이 주고받는 \textbf{명령 문자열 프로토콜의 상호 정합성}.
+블록$\leftrightarrow$툴박스 매핑, 파일명 대소문자, GLTF 경로, BLE 20바이트 청킹, fire-and-forget 명령 목록의
+웹$\leftrightarrow$펌웨어 동기화 등은 \textbf{이상 없음}을 확인했고, 아래 4건을 \textbf{치명(HIGH)}으로 분류했다.
+
+\smallskip
+\noindent{\raggedright\chip{4개 영역 병렬 점검} \chip{HIGH 4건} \chip{MEDIUM$\cdot$LOW 20여 건} %
+\chip{연결$\cdot$정합성 다수 확인}\par}
+
+\begin{itemize}
+  \item \textbf{① 자석 센서 표시 반전}(\code{dashboard.html}) — 펌웨어(\code{magsensor.py})는
+  \textbf{1=감지}로 보내는데 대시보드는 \code{mag===0}일 때 ``감지됨''을 표시. 자석이 없으면
+  ``감지됨'', 있으면 ``정상''으로 나오는 \textbf{완전 반전} 버그.
+  \item \textbf{② 설정 파일 오타 한 줄로 로버 부팅 불가}(\code{system\_config.py}) —
+  \code{is\_module\_enabled()}가 \code{int()}를 보호 없이 호출. 사용자가 설정 파일에
+  \code{enable\_wheel=yes}처럼 쓰면 \textbf{import 시점}(\code{hardware.py}가 호출)에 예외가 발생해
+  \code{main.py}가 아예 시작하지 못함.
+  \item \textbf{③ 5초 초과 명령의 BLE 응답 어긋남}(\code{bluetooth.js}) — 시간지정 이동(예:
+  10초 전진)은 펌웨어가 동작 완료 후에야 ack를 보내는데 웹 타임아웃은 고정 5초. 타임아웃 뒤
+  도착한 \textbf{늦은 ack가 다음 명령의 응답 슬롯을 오염}시켜, 이후 ``거리 측정'' 값이 어긋나는 등
+  응답 스트림이 한 칸씩 밀림.
+  \item \textbf{④ 비상정지 지연} — 이중 차단: 웹은 STOP\_ALL이 \textbf{전송 큐에 갇혀} 앞 명령의
+  응답/타임아웃까지 대기하고, 펌웨어는 시간지정 이동을 \textbf{상한 없는 blocking sleep}으로 처리해
+  그동안 어떤 명령도 못 받음(\code{tFORWARD,9999}면 수 시간). 어린이용 로봇에서 실질적 안전 결함.
+  \item \textbf{MEDIUM$\cdot$LOW(후속 수정 예정)} — \code{Web/Simulation/} 폴더가 실제로는 어디서도
+  import되지 않는 죽은 코드(문서와 불일치), \code{SET\_PIN}이 저장만 되고 미적용, 블록 실행기의
+  else-if$\cdot$반환값 함수 본문 누락, 대시보드 연결 상태 5초 후 오표시, 프레임레이트 종속
+  애니메이션 등.
+\end{itemize}
+
+\subsection{수정 계획 — 치명(HIGH) 4건}
+발견 당일 4건의 수정 계획을 수립했다. 원칙은 \textbf{(a) 근본 원인 제거, (b) 웹$\cdot$펌웨어 양쪽
+방어, (c) 자동화 검증 동반}이다.
+
+\begin{itemize}
+  \item \textbf{① 자석 반전} — 대시보드 판정 조건을 펌웨어 규약(1=감지)에 맞게 뒤집는다(한 줄).
+  \item \textbf{② 부팅 안전화} — \code{is\_module\_enabled()}를 try/except로 감싸 잘못된 값이면
+  \textbf{크래시 대신 해당 모듈만 비활성}으로 강등하고 시리얼 로그로 원인을 알린다.
+  \item \textbf{③ 응답 동기화(2단 방어)} — (a) 명령 문자열에서 예상 소요시간을 계산해 \textbf{타임아웃을
+  동적으로 연장}(SERVO\_t*/DC\_t*/SLEEP은 초 인자, BATCH는 하위 명령 합산), (b) 값 반환 명령
+  (DISTANCE$\to$\code{DIST:} 등)은 \textbf{기대 응답 접두어를 검증}해 무관한 늦은 ack를 버리고 계속
+  대기. 부수로 대시보드 저장 타임아웃 기본값(20000ms)을 5000ms로 일치.
+  \item \textbf{④ 비상정지 즉시화} — 웹: 비상정지 시 \textbf{대기 중 응답 promise를 즉시 취소}해
+  전송 큐를 비우고 STOP\_ALL을 바로 내보냄. 펌웨어: blocking sleep을 \textbf{50ms 슬라이스}로
+  바꾸고 매 슬라이스 UART를 폴링해 STOP\_ALL 도착 시 즉시 정지. \textbf{시간 상한 60초}를
+  웹$\cdot$펌웨어 양쪽에 동기 적용.
+\end{itemize}
+
+\subsection{수정 내용 — 적용 결과 및 자동화 검증}
+계획대로 \textbf{8개 파일에서 +224 / $-$34 라인}을 수정했다(웹 5$\cdot$펌웨어 3). 핵심 구현은
+펌웨어의 \textbf{중단 가능 sleep}과 웹의 \textbf{동적 타임아웃$\cdot$응답 짝 검증}이다.
+
+\smallskip
+\noindent{\raggedright\chip{비상정지 $\sim$0.1s 반응} \chip{시간 상한 60s(웹$\cdot$펌웨어 동기)} %
+\chip{동적 타임아웃} \chip{응답 접두어 검증} \chip{부팅 크래시 방지} \chip{자석 표시 정상화}\par}
+
+\begin{itemize}
+  \item \textbf{펌웨어}(\code{process\_data.py}$\cdot$\code{main.py}$\cdot$\code{system\_config.py}) —
+  \code{\_interruptible\_sleep()} 도입(시간지정 휠$\cdot$DC$\cdot$SLEEP$\cdot$BATCH 부저 대기 5곳 교체),
+  \code{main.py}의 \code{\_poll\_abort()}가 동작 중 UART를 폴링해 STOP\_ALL만 선별 소비,
+  BATCH는 중단 시 남은 하위 명령을 건너뜀. \code{MAX\_TIMED\_SEC=60} 클램프.
+  \item \textbf{웹}(\code{bluetooth.js}$\cdot$\code{commandexecutor.js}$\cdot$\code{main.js}$\cdot$%
+  \code{constants.js}$\cdot$\code{dashboard.html}) — \code{\_estimateBlockingMs()} 동적 타임아웃,
+  \code{\_expectedResponsePrefix()} 응답 짝 검증, \code{cancelPendingResponse()} 비상정지 경로,
+  블록 초 입력 클램프(\code{\_clampSeconds}), 자석 판정 반전 수정, 타임아웃 기본값 일치.
+  \item \textbf{자동화 검증} — MicroPython 모듈(machine$\cdot$utime$\cdot$hardware)을 스텁으로 대체한
+  CPython 하니스로 펌웨어 \textbf{8개 시나리오}(``10초 전진'' 중 STOP\_ALL 주입 $\to$
+  \textbf{0.36초 내 정지}, 9999초 요청 $\to$ 60초 클램프, BATCH 중단 전파, 콜백 예외 안전성 등)와
+  node로 실제 웹 모듈을 import한 \textbf{17개 케이스}(타임아웃 추정 8$\cdot$응답 짝 검증 6$\cdot$취소
+  경로 3)를 실행해 \textbf{전체 통과}를 확인했다.
+\end{itemize}
+
+\begin{lstlisting}[style=py, caption={\code{Pico/process\_data.py} --- 중단 가능 sleep: 50ms 슬라이스마다 비상정지 폴링 + 60초 상한}]
+MAX_TIMED_SEC = 60   # 시간지정 이동/대기 상한 (웹 _clampSeconds와 동기)
+
+def _interruptible_sleep(self, sec):
+    """50ms 슬라이스로 대기하며 매 슬라이스 비상정지 도착을 확인한다."""
+    if sec > MAX_TIMED_SEC:
+        sec = MAX_TIMED_SEC
+    end = utime.ticks_add(utime.ticks_ms(), int(sec * 1000))
+    while utime.ticks_diff(end, utime.ticks_ms()) > 0:
+        if self._abort_requested():   # main.py의 _poll_abort가 STOP_ALL 감지
+            return False              # -> 핸들러가 즉시 stop_all()
+        utime.sleep_ms(50)
+    return True
+\end{lstlisting}
+
+\begin{lstlisting}[style=js, caption={\code{Web/bluetooth.js} --- 동적 타임아웃(예상 소요시간 합산)과 기대 응답 접두어 검증}]
+// 시간지정 명령은 예상 소요시간만큼 타임아웃을 연장 (BATCH는 하위 명령 합산)
+_estimateTimeoutMs(command) {
+    return BLUETOOTH_CONFIG.RESPONSE_TIMEOUT + this._estimateBlockingMs(command);
+}
+
+// 값 반환 명령 대기 중 도착한 무관 데이터(직전 blocking 명령의 늦은 ack "1")를
+// 버리고 진짜 응답(DIST:/SYS_VALUES/...)을 계속 기다린다 -> 응답 밀림 차단
+_resolvePromise(data) {
+    const expected = this._expectedResponsePrefix(state.pendingCommand);
+    if (expected && !String(data).toUpperCase().startsWith(expected)) return;
+    /* ... resolve ... */
+}
+\end{lstlisting}
+
+\begin{lstlisting}[style=py, caption={검증 하니스 실행 결과 발췌 --- 10초 이동이 비상정지로 0.36초 만에 중단}]
+[PASS] STOP_ALL 감지·앞 명령 폐기·꼬리 보존 (buffer='DIST')
+[PASS] 10초 이동이 ~0.3초에 중단 (elapsed=0.36s)
+[PASS] SLEEP,10 이 ~0.3초에 중단 + stop_all (elapsed=0.35s)
+[PASS] BATCH: 중단 후 나머지 하위 명령 건너뜀
+[timed] 9999.0s 요청 -> 60s로 제한
+실패: 없음 — 펌웨어 8·웹 17 시나리오 전체 통과
+\end{lstlisting}
+
+\subsection{후속 수정 — 중간(MEDIUM) 결함 5건 (당일 처리)}
+점검에서 발견한 중간 등급 문제 가운데 5건을 이어서 수정했다(\textbf{6개 파일 +178 / $-$37}).
+나머지 2건은 보류했다 --- \code{Web/Simulation/} 죽은 코드는 \textbf{팀원 브랜치}
+(\code{Simulation\_LeeMinhyuck})가 해당 폴더의 재배선을 진행 중이어서 main에서 손대면 충돌만
+만들고(머지 리뷰 때 확인), \code{SET\_PIN} 미적용은 후속 작업으로 넘겼다.
+
+\smallskip
+\noindent{\raggedright\chip{한글 명령 유실 해결} \chip{else-if$\cdot$함수 본문 실행} %
+\chip{버튼 라벨$\cdot$코딩 탭 배선} \chip{대시보드 상태 폴링} \chip{dt 기반 애니메이션}\par}
+
+\begin{itemize}
+  \item \textbf{한글 명령 유실}(\code{Pico/main.py}) — 수신 버퍼를 str에서 \textbf{bytes}로
+  전환하고 완성된 라인만 디코드. 한글 장치명 등 멀티바이트 문자가 20바이트 BLE 청크 경계에서
+  잘려도 다음 청크와 합쳐 복원되며(MicroPython rp2는 \code{decode}의 errors 인자를 무시하고
+  예외를 던져 명령이 유실됐다), 깨진 라인은 폐기하고 다음 명령을 정상 처리한다.
+  \item \textbf{블록 인터프리터 2건}(\code{commandexecutor.js}) — \code{controls\_if}가
+  IF0..IF$n$을 순회해 ``아니면 만약''(else-if) 절을 실행. 반환값 함수는 \textbf{비동기 사전
+  해석} 방식 도입 --- 값 평가 전에 트리 안의 함수 호출을 찾아 본문(STACK)을 실행하고 반환값을
+  캐시하며, while 조건은 매 반복 재해석, 재귀는 16단계로 제한.
+  \item \textbf{UI 배선 2건}(\code{main.js}) — 툴바 버튼이 화면 상태에 따라
+  ``블록코딩$\cdot$메인$\cdot$코딩''으로 정상 전환되도록 상태 헬퍼를 전달하는 래퍼로 호출부 4곳
+  통일. 하단바 ``코딩'' 탭이 열려 있는 점검(대시보드) 화면을 닫고 진입하도록 수정(화면 갇힘 해소).
+  \item \textbf{대시보드 연결 표시}(\code{dashboard.html}) — \code{GET\_STATUS}를 \textbf{3초
+  주기}로 폴링(iframe이 숨겨진 동안은 건너뜀)하고 끊김 판정 임계를 7.5초로 조정. 정상 연결이
+  5초 뒤 항상 ``연결 끊김''으로 표시되던 문제 해소.
+  \item \textbf{프레임레이트 종속 애니메이션}(\code{Sim\_Parts/render.js}$\cdot$\code{rocket.js}) —
+  레이더 회전$\cdot$로켓 상승을 프레임당 고정 증분에서 \textbf{초당 속도 $\times$ dt}로 환산
+  (\code{RADAR\_SPIN}=9 rad/s, \code{ROCKET\_SPEED}=0.16/s). 60Hz 체감은 동일, 120Hz+에서
+  2배 빨라지던 문제 해소.
+  \item \textbf{검증} — 펌웨어 하니스에 한글 청크 분할 복원$\cdot$깨진 라인 폐기 시나리오를
+  추가해 \textbf{11개} 통과, 블록 인터프리터는 목업 워크스페이스로 else-if 분기$\cdot$함수
+  본문 실행(본문이 설정한 변수 42 반환)$\cdot$무한재귀 방어까지 \textbf{6개} 통과.
+\end{itemize}
+
+\begin{lstlisting}[style=js, caption={\code{Web/commandexecutor.js} --- 반환값 함수의 비동기 사전 해석: 본문 실행 후 반환값을 캐시}]
+// evaluateValueBlock은 동기 함수라 명령 전송이 필요한 함수 본문을 직접 실행할
+// 수 없다. 값 평가 전에 트리 안의 함수 호출을 실행해 반환값을 캐시해 둔다.
+async _executeFunctionCall(callBlock) {
+  await this._setupProcedureArgs(callBlock, defBlock);
+  await this.processBlock(defBlock.getInputTargetBlock('STACK'));  // 본문 실행
+  const value = this.evaluateValueBlock(returnBlock);              // 반환값 평가
+  this._funcResults.set(callBlock.id, value);                     // 캐시 -> 동기 평가가 사용
+}
+\end{lstlisting}
+
+%% ============================================================
+%% 2주 중간 보고 — 개발·디자인 종합 (9일차 뒤 종합 챕터)
+%% ============================================================
+\section{2주 중간 보고 — 개발·디자인 종합}
+\textit{보고 기간 종합 · 2026.06.23\,--\,07.05 (KST)}
+
+\begin{summarybox}
+1$\sim$9일차의 현장 기록을 \textbf{2주차 중간 시점}에서 종합한다. 이 기간 ARES는
+\textbf{웹 UI$\cdot$3D 시뮬레이션$\cdot$피코 펌웨어}의 세 런타임을 병행 개발하면서,
+\textbf{팀원 브랜치의 \code{main} 통합 머지}로 흩어진 작업을 하나의 서비스로 합치고,
+\textbf{전체 코드 정밀 점검(치명 4건$\cdot$중간 5건 수정)}으로 안정성을 끌어올렸다.
+구조 면에서는 부록 A 기준선의 \textbf{모놀리식 \code{simulation.js}(약 2{,}300줄)}를
+\textbf{공유 컨텍스트 + 14개 서브시스템}으로 분할(유형 A)했고, 디자인 면에서는
+코리아사이언스 멘토링을 거쳐 \textbf{화성 탐사 콘셉트의 컬러$\cdot$모듈 디자인 전략}을
+확정하고 이를 \textbf{앱 전 화면 UI 시안 $\to$ 실제 웹 서비스}와 \textbf{실물 교구(슬라이드형
+로버$\cdot$화성발사대)}로 완성했다. 아래 다섯 절에서 (1) 개발 주요 요소, (2) 부록 A 대비 SW
+구조 개선, (3) 코드 분할$\cdot$연계성, (4) 교구 시제품 디자인, (5) UI/UX 개선을 정리한다.
+\end{summarybox}
+
+\smallskip
+\noindent{\raggedright\chip{약 120 커밋 / 6인 기여} \chip{4개 팀 브랜치 통합 머지} %
+\chip{치명 4 · 중간 5 결함 수정} \chip{시뮬 모놀리스 → 14 모듈 분할} %
+\chip{앱 전 화면 UI 시안 · 실서비스 적용} \chip{화성발사대 조립 완성}\par}
+
+%% ---------------- (1) 개발 주요 요소 ----------------
+\subsection{개발 주요 요소 --- SW 개발 · 디자인 개발 핵심}
+2주간 저장소에는 \textbf{약 120건의 커밋}이 6인(교수$\cdot$학생) 기여로 쌓였다. 개발은 크게
+\textbf{SW 5트랙}과 \textbf{디자인 3축}으로 진행됐다.
+
+\smallskip
+\noindent\textbf{SW 개발 핵심 (5트랙).}
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}>{\sffamily\bfseries}l L{0.66\linewidth}@{}}
+\toprule
+트랙 & 핵심 산출 · 변경 \\
+\midrule
+웹 UI · 블록코딩 & 이미지형 툴박스 카테고리 메뉴 + 플라이아웃, 도구 액션(미션 전송$\cdot$저장$\cdot$읽기), 차시 배너$\cdot$예제 선택, 블록 카테고리 8색 팔레트 \\
+3D 시뮬레이션 & 기즈모(바운딩 박스$\cdot$Move/Rotate/Scale) 통합, 객체 삽입 $\to$ 메시 계층(Hierarchy) 편집기, 홈 3D 히어로(우주인$\cdot$제트팩) \\
+피코 펌웨어 & 설정 정본 \code{system.json}(JSON) $\to$ \code{ModelFactorySetting.txt}(텍스트) 전환, 속도 인자 명령(\code{SERVO\_}/\code{DC\_}), \code{GET\_NAMES} 신설 \\
+코드 리뷰 · 안정화 & 4개 영역 병렬 정밀 점검 $\to$ 치명(HIGH) 4건 + 중간(MEDIUM) 5건 수정 + CPython/node 자동화 검증(펌웨어 8$\cdot$웹 17 시나리오 통과) \\
+리팩터링 · 모듈화 & \code{simulation.js} 유형 A 분할, \code{Simulation\_*.js} 중복 제거($-2{,}076$줄), \code{main.js}에서 \code{ui.js} 추출 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\smallskip
+\noindent\textbf{디자인 개발 핵심 (3축).}
+\begin{itemize}
+  \item \textbf{디자인 전략 확정} --- 6일차 코리아사이언스 디자인 멘토링을 통해 \textbf{화성 탐사
+  콘셉트}의 컬러 시스템$\cdot$모듈별 제품화 방향$\cdot$기능적 그래픽(스티커) 전략을 정립.
+  \item \textbf{UI 시안 $\to$ 실서비스} --- Adobe Illustrator로 \textbf{앱 전 화면(랜딩$\cdot$관제실$\cdot$%
+  미션$\cdot$블록코딩$\cdot$대시보드)} 설계안을 완성하고 실제 웹 서비스에 반영. 서체를
+  \textbf{강원교육튼튼} 단일 폰트로, 포인트를 \textbf{화성 주황(\#FF6A00)}으로 통일.
+  \item \textbf{실물 교구 완성} --- \textbf{슬라이드형 조립 로버}와 \textbf{화성발사대}(크림슨 외장 +
+  기능적 그래픽 데칼)의 3D 프린팅$\cdot$조립을 실물로 검증.
+\end{itemize}
+
+%% ---------------- (2) SW 구조 개선 (부록 A 대비) ----------------
+\subsection{SW 구조 개선 --- 부록 A 코드의 구조 변화 · 내용 변화 요약}
+\textbf{부록 A}는 프로젝트 1일차에 작성한 「ARES 코드 분석 종합 보고서」(전 14장 + 소스별 API
+Reference)로, \textbf{통합 머지 이전 \code{main}}(기준 커밋 \code{6f49e27}, 기준 시점 2026-06-21)의
+코드 상태를 서술한 \textbf{기준선}이다. 본 절은 그 기준선 대비 2주간의 \textbf{구조}$\cdot$\textbf{내용}
+변화를 요약한다(전문 대조는 부록 D 참조).
+
+\smallskip
+\noindent\textbf{구조 변화 --- 모놀리식에서 모듈 분할로.}
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}>{\sffamily\bfseries}L{0.24\linewidth} L{0.34\linewidth} L{0.30\linewidth}@{}}
+\toprule
+대상 & 부록 A 기준선 & 현재(분할 후) \\
+\midrule
+시뮬레이터 & \code{simulation.js} 단일 파일 약 2{,}300줄(\code{buildSim()} 거대 클로저 내부에 모든 헬퍼) & \code{simulation.js} 383줄(얇은 오케스트레이터) + \code{Sim\_Parts/} 14모듈 + \code{Simulation/} 5래퍼. 원본은 \code{simulation\_backup.js}로 보존 \\
+웹 코어 & \code{main.js} 약 1{,}051줄이 라우팅$\cdot$뷰전환$\cdot$Blockly$\cdot$콜백을 내부 함수로 처리 & \code{ui.js}(신규 97줄) 추출(버튼 UI$\cdot$로그/콘텐츠 토글). 나머지 코어(\code{bluetooth}$\cdot$\code{commandexecutor} 등)는 응집도 높아 유지 \\
+피코 설정 & 정본 \code{system.json}(JSON) + \code{calibration.json} 병합 & 텍스트 \code{ModelFactorySetting.txt}(키=값, 주석$\cdot$가이드 보존). 싱글턴 \code{sys\_config}$\cdot$모듈 가드 패턴은 유지 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\smallskip
+\noindent\textbf{내용 변화 --- 안정성$\cdot$프로토콜$\cdot$성능.} 통합 머지로 \code{Web/}$\cdot$\code{Pico/}$\cdot$%
+\code{AI/}에서 \textbf{35개 파일 +5{,}152 / $-$2{,}563 라인}이 변경됐다(메시 자산$\cdot$\code{simulation\_backup.js}
+제외). 주요 내용 변화는 다음과 같다.
+\begin{itemize}
+  \item \textbf{치명(HIGH) 4건 수정} --- 자석 표시 반전$\cdot$설정 오타 부팅 불가$\cdot$BLE 응답
+  어긋남$\cdot$비상정지 지연. 근본 원인 제거 + 웹$\cdot$펌웨어 양쪽 방어 + 자동화 검증 원칙 적용.
+  \item \textbf{중단 가능 sleep · 동적 타임아웃} --- 펌웨어가 시간지정 대기를 \textbf{50ms 슬라이스}로
+  쪼개 매번 비상정지를 폴링(상한 \code{MAX\_TIMED\_SEC}=60), 웹은 \code{\_estimateBlockingMs()}로
+  타임아웃을 명령별로 산출. 실측 \textbf{10초 이동이 0.36초에 중단}.
+  \item \textbf{BLE 파이프라인 최적화} --- fire-and-forget 정책(\code{FIRE\_AND\_FORGET\_HEADS} $\leftrightarrow$
+  \code{NO\_RESPONSE\_CMDS})과 UART 라인 폴링으로 명령 지연 \textbf{$\sim$250ms $\to$ $\sim$40ms},
+  처리량 \textbf{$\sim$16 $\to$ 100+ cmd/s}.
+  \item \textbf{프로토콜 확장} --- 속도 인자(\code{SERVO\_방향,속도}$\cdot$\code{DC\_t방향,초,속도}),
+  한글 이름 조회 \code{GET\_NAMES} 신설, 블록 인터프리터의 else-if$\cdot$반환값 함수 실행.
+  \item \textbf{자산 최적화} --- \code{ares\_robot.glb} \textbf{7.21MB $\to$ 0.58MB($\sim$92\% 감소)},
+  \code{Astronaut.glb} 추가(meshopt + WebP).
+\end{itemize}
+
+%% ---------------- (3) 코드 분할 내역 · 상호 연계성 ----------------
+\subsection{SW 코드 분할 내역 및 상호 연계성 분석}
+분할의 핵심은 시뮬레이터이며, 부록 A의 \textbf{유형 A(거대 클로저)} 처방대로 \textbf{공유 컨텍스트
++ 기능 서브시스템}으로 재편했다.
+
+\smallskip
+\noindent\textbf{시뮬레이터 분할 내역(1파일 $\to$ 14+5 모듈).}
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}>{\sffamily\bfseries}l L{0.70\linewidth}@{}}
+\toprule
+묶음 & 모듈(역할) \\
+\midrule
+허브 & \code{context.js}(\code{SimContext}: 공유 상태 + 씬$\cdot$카메라$\cdot$렌더러, \code{buildSim} 조립), \code{topics.js}(\code{TOPICS}$\cdot$\code{OLED\_ICONS}$\cdot$팔레트) \\
+표현 & \code{render.js}(렌더 루프), \code{assets.js}(GLTF 로딩), \code{oled.js}, \code{leds.js}, \code{gun.js}(발사$\cdot$머즐플래시), \code{waves.js}(부저 음파), \code{audio.js}(사운드 합성) \\
+동작 & \code{movement.js}(주행$\cdot$레이더$\cdot$충돌$\cdot$거리센서), \code{rocket.js}(로켓 발사$\cdot$카메라 추적), \code{traffic.js}(신호등$\cdot$가위바위보) \\
+연동 · 편집 & \code{dispatch.js}(\code{CommandDispatcher}: 명령 문자열 $\to$ 시각 효과), \code{editor\_controls.js}(모바일 객체 Move/Rotate/Scale 배치 편집, 신규) \\
+토픽 래퍼 & \code{Simulation/}: \code{Simulation\_Main$\cdot$Launcher$\cdot$Rover$\cdot$Traffic$\cdot$AresRobot}(각 \code{Sim\_Parts}를 토픽별로 확장) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{notebox}[현행 배선 사실 확인]
+현재 \code{main} 배선은 \textbf{\code{simulation.js} $\to$ \code{Sim\_Parts/context.js} 직접}이며,
+\code{Simulation/}의 5개 래퍼는 \textbf{현재 어디에서도 import되지 않는 죽은 코드}이다(팀원 브랜치
+\code{Simulation\_LeeMinhyuck}가 \code{Simulation\_Main} 경유 재배선을 진행 중 --- 머지 리뷰 대상).
+따라서 문서(CLAUDE.md)의 ``\code{Simulation\_Main.js}로 배선'' 설명은 \textbf{후속 반영 예정}으로 본다.
+\end{notebox}
+
+\smallskip
+\noindent\textbf{상호 연계성(의존 그래프).}
+\begin{itemize}
+  \item \textbf{웹} --- 엔트리 \code{main.js}가 \code{state}$\cdot$\code{elements}$\cdot$\code{logger}$\cdot$%
+  \code{bluetooth}$\cdot$\code{blocklyconfig}$\cdot$\code{commandexecutor}$\cdot$\code{simulation}$\cdot$%
+  \code{ui}$\cdot$\code{ai\_helper}를 import. \code{commandexecutor.js}는 \code{bluetooth.js}(송신)와
+  \code{blocklyconfig.js}(블록 정의)에 의존하고, \code{bluetooth.js}는 하위 의존이 없는 \textbf{하드웨어
+  통신 말단}이다. 시뮬레이터 허브 \code{context.js}가 \code{ctx(=this)}를 각 서브시스템에 주입한다.
+  \item \textbf{피코} --- \code{main.py}(\code{AresRover}) $\to$ \code{process\_data.py}(\code{CommandProcessor},
+  유형 B 디스패처) $\to$ \code{hardware.py}(싱글턴 \code{robot}) $\to$ 각 모듈. \code{hardware}$\cdot$%
+  \code{process\_data}는 \code{system\_config.py}(싱글턴 \code{sys\_config})의 모듈 활성 여부로 가드한다.
+  \item \textbf{데이터 흐름} --- 블록 $\to$ \code{commandexecutor}가 명령 문자열 생성 $\to$ \code{bluetooth}
+  $\to$ BLE $\to$ 피코 UART(9600) $\to$ \code{CommandProcessor} $\to$ 싱글턴 \code{robot}의 모듈 구동
+  $\to$ 값 반환/blocking 명령만 20바이트 청크 응답. 시뮬레이션 경로는 동일 명령 문자열을
+  \code{simSink} $\to$ \code{dispatch.js}가 시각 효과로 라우팅(하드웨어 없이 동작).
+  \item \textbf{횡단 결합점(동기화 필수)} --- ① 블록 \textbf{3중 결합}(\code{blocklyconfig}의 \code{type}
+  $\leftrightarrow$ \code{commandexecutor}의 case $\leftrightarrow$ \code{ai\_helper}), ② \textbf{문자열
+  프로토콜}(컴파일 검증 불가 --- \code{API\_DOCUMENTATION.md}가 유일 계약, 웹$\cdot$펌웨어 짝 갱신 필요),
+  ③ \textbf{동기 상수쌍}(\code{MAX\_TIMED\_SEC}=60, fire-and-forget 목록, 수신 버퍼 bytes화).
+\end{itemize}
+
+%% ---------------- (4) 교구 시제품 디자인 ----------------
+\subsection{교구 시제품 디자인 기본 전략 및 완성 결과}
+6일차 \textbf{코리아사이언스 디자인 멘토링}(동명대 게임그래픽 협업)을 통해 ``온라인 서비스와 실물
+교구를 함께 완성하는 \textbf{조립형 코딩 어드벤처}''라는 방향을 확정했다.
+
+\smallskip
+\noindent\textbf{기본 전략(5축).}
+\begin{itemize}
+  \item \textbf{화성 탐사 콘셉트} --- 주황 화성 톤 + 로켓$\cdot$로버$\cdot$발사대 세계관.
+  \item \textbf{관제실 경험} --- 차시$\cdot$미션$\cdot$시뮬$\cdot$점검을 하나의 흐름으로 연결.
+  \item \textbf{조립형 제품} --- 3D 프린팅$\cdot$교체형 부품$\cdot$스티커 기반의 모듈형.
+  \item \textbf{학생 친화성} --- 단순$\cdot$명확한 버튼$\cdot$아이콘$\cdot$모듈명.
+  \item \textbf{수업 운영성} --- ``바로 이해$\cdot$조립$\cdot$작동 확인이 되는가''를 우선 기준으로.
+\end{itemize}
+
+\smallskip
+\noindent\textbf{컬러 시스템(실물 + 웹 통합).}
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}>{\sffamily\bfseries}L{0.30\linewidth} L{0.60\linewidth}@{}}
+\toprule
+용도 & 색상 \\
+\midrule
+강조 · 포인트 · 경고 & 화성 주황 \code{\#FF6A00} \\
+본체 · 패널 & 다크 네이비 \code{\#0D1117} · 차콜 \code{\#4A515C} \\
+텍스트 · 정보구조 & 화이트 \code{\#FFFFFF} · 라이트 그레이 \code{\#D9DDE2} \\
+알비(로버) & 메탈릭 블루 \code{\#1F6FAE}(기술$\cdot$신뢰) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\smallskip
+\noindent\textbf{모듈별 제품화 방향 · 그래픽 전략.} 룰렛(원형$\cdot$주황 포인터 + 교체형 스티커),
+알비\&알비카트(Silk Metallic Blue PLA 소재감), 화성신호등$\cdot$가위바위보(공용 베이스 + 아크릴
+슬롯 교체), \textbf{화성발사대}(둔탁한 박스 $\to$ 다크 톤 슬림 박스 + 유지보수 패널)로 재설계했고,
+스티커는 장식이 아닌 \textbf{기능적 그래픽}(모듈명$\cdot$조작 방향$\cdot$경고$\cdot$미션 의미)으로 통일했다.
+
+\smallskip
+\noindent\textbf{완성 결과.}
+\begin{itemize}
+  \item \textbf{슬라이드형 조립 로버}(4$\cdot$5일차) --- 내부 배선 $\to$ 외형 패널 $\to$ 상단 모듈 $\to$
+  완성. 슬라이딩 패널로 내부를 여닫는 조립 구조를 실물로 완성.
+  \item \textbf{화성발사대 조립 테스트}(9일차) --- \textbf{크림슨 외장 + 흰색 본체}의 모듈형. 전면
+  디스플레이 창$\cdot$제어 패널, 측면 \textbf{DC 기어모터$\cdot$LED 어레이}, 외장에 기능적 그래픽 데칼
+  (`\textbf{KSLV-II NURI}', `\textbf{LAUNCH AREA KEEP CLEAR}'). 부품 전개 $\to$ 그래픽 패널 결합
+  $\to$ 전면 컨트롤부 조립로 \textbf{조립성$\cdot$끼움 정밀도$\cdot$배선 정리}를 검증.
+\end{itemize}
+
+%% ---------------- (5) UI/UX 개선 ----------------
+\subsection{SW UI/UX 개선 내역}
+UI 시안 확정과 병행해 실제 서비스의 UI/UX를 화면$\cdot$영역별로 개선했다.
+
+\smallskip
+\noindent{\raggedright\chip{풀블리드 WebGL 랜딩} \chip{학습 관제실 12차시 아코디언} %
+\chip{미션 대화 · 학습목표 · 샘플코드} \chip{이미지 툴박스 · 플라이아웃} %
+\chip{하단 5-탭 내비} \chip{화성 주황 테마 · 단일 폰트} \chip{대시보드(점검) 개편}\par}
+
+\begin{itemize}
+  \item \textbf{랜딩(탐사선 연결)} --- 화면 전체 WebGL 히어로(3D 로봇$\cdot$우주 배경) + 하단 rounded
+  가림판(로고$\cdot$타이틀$\cdot$인사$\cdot$``탐사선 연결'' CTA)로 개편.
+  \item \textbf{학습 관제실} --- 12차시 나열의 압도감을 줄여 \textbf{차시$\cdot$미션 통합 아코디언}(여닫이
+  애니메이션)으로 정리하고, \code{localStorage} 기반 차시별 미션 완료 추적을 추가.
+  \item \textbf{미션 화면} --- \textbf{아레스$\cdot$알비 캐릭터 대화} + 학습 목표 + ``샘플(생성) 코드 보기''
+  토글 + 이전/다음 미션.
+  \item \textbf{블록코딩} --- \textbf{이미지형 툴박스 카테고리 메뉴}(접힘/펼침 서랍) + 카테고리별
+  \textbf{플라이아웃}(고정 스케일$\cdot$페이드$\cdot$스크롤), 도구 액션 \textbf{미션 전송$\cdot$저장$\cdot$읽기},
+  차시 배너 + 예제 선택 드롭다운, 블록 8색 팔레트.
+  \item \textbf{공통 내비 · 테마} --- \textbf{하단 5-탭}(미션$\cdot$코딩$\cdot$신호연결$\cdot$시뮬레이션$\cdot$%
+  AI도움, 중앙 BLE 연결 버튼)과 \textbf{화성 주황(\#FF6A00) 포인트}, \textbf{강원교육튼튼} 단일 폰트로
+  전 화면 톤을 통일(데스크톱은 태블릿/모바일 프레임 셸로 렌더).
+  \item \textbf{대시보드(점검)} --- `ARES 미션 컨트롤': 연결 상태$\cdot$센서 텔레메트리$\cdot$시스템
+  자원$\cdot$수동 제어 카드형으로 개편(어느 화면에서도 열고 닫으면 원위치 복귀).
+  \item \textbf{최근 추가} --- 로고 클릭 시 ``만든 사람들'' \textbf{크레딧 WebGL 오버레이}(우주인 유영
+  연출)와 보너스 차시 \textbf{화성 착륙 게임}을 더해 몰입 요소를 보강.
+\end{itemize}
